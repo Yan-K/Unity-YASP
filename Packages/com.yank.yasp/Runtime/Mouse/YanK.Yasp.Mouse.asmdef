@@ -1,0 +1,29 @@
+{
+    "name": "YanK.Yasp.Mouse",
+    "rootNamespace": "YanK.Yasp",
+    "references": [
+        "YanK.Yasp",
+        "Unity.InputSystem",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [
+        {
+            "name": "com.unity.inputsystem",
+            "expression": "1.0.0",
+            "define": "YASP_INPUT_SYSTEM"
+        },
+        {
+            "name": "com.unity.ugui",
+            "expression": "1.0.0",
+            "define": "YASP_UGUI"
+        }
+    ],
+    "noEngineReferences": false
+}

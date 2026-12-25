@@ -1,0 +1,30 @@
+{
+  "name": "com.yank.yasp",
+  "displayName": "YASP",
+  "version": "0.1.0",
+  "unity": "2022.3",
+  "license": "MIT",
+  "author": { "name": "Yan-K", "url": "https://Yan-K.tv/" },
+  "dependencies": {
+    "com.unity.burst": "1.8.12",
+    "com.unity.mathematics": "1.2.6",
+    "com.unity.modules.animation": "1.0.0"
+  },
+  "samples": [
+    {
+      "displayName": "Tail",
+      "description": "A tail that hangs on a moving body with a Parent constraint, swings, hits a ball and changes a parameter of an Animator.",
+      "path": "Samples~/Tail"
+    },
+    {
+      "displayName": "Interaction",
+      "description": "Two characters walk past each other. Their bodies are global colliders, which push the tail of the other one aside. A wind blows, and in Play Mode the mouse pulls the tails: right click while dragging to leave a tail in its shape.",
+      "path": "Samples~/Interaction"
+    },
+    {
+      "displayName": "Timeline",
+      "description": "A Timeline marker that puts the bones of a character back into the pose they swing around, without motion, when the Timeline passes it, as at a cut, and can let them settle. Needs the Timeline package.",
+      "path": "Samples~/Timeline"
+    }
+  ]
+}

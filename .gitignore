@@ -1,0 +1,9 @@
+# Unity 7 writes these next to every asmdef
+*.gen.csproj
+*.gen.csproj.meta
+
+.vs/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

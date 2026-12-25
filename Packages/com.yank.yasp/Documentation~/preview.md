@@ -1,0 +1,93 @@
+# Preview and Scene view
+
+## Preview
+
+The **Preview** button at the top of chains, colliders and constraints moves the whole character without Play Mode. Drag the character around in the Scene view, and change settings while it moves. Nothing in the scene changes, except for the settings that you change: those stay. **Stop Preview** ends it.
+
+YASP Manager has it too, with more: see [In YASP Manager](#in-yasp-manager).
+
+The preview stops and puts the bones back when you
+
+- select something that isn't part of the character, unless **Grab YASP Chain** is chosen or the preview was started in YASP Manager,
+- close YASP Manager, or choose another root object there, if the preview was started there,
+- delete the character,
+- enter Play Mode,
+- close the scene, or open or close a prefab,
+- change scripts, so that Unity loads them again,
+- close Unity.
+
+It also stops after an error. The Console says what went wrong.
+
+Saving doesn't stop it. The file gets the poses from before the preview.
+
+While it runs:
+
+- You can't edit bones that are being simulated, the root of the chain included. They go back at once. Move the object above them, or the whole character.
+- Only one preview can run at a time. It can't start while the Animation window or Timeline shows one, and the Animation window can't preview or record until you stop this one.
+- **Duplicate** (Ctrl+D) gives the copy the poses from before the preview. Copying and pasting it doesn't, and other tools that read the scene can also get the poses of the preview. Stop it before that.
+- YASP Animator Output writes nothing to the Animator.
+- Wind, Settle Seconds, Pause When Invisible and Movement Base work as in Play Mode. Settle Seconds counts when the preview starts.
+- **Grab YASP Chain** pulls bones with the mouse. See below.
+
+### In YASP Manager
+
+The foot of the window **Tools > YASP > YASP Manager**, below every tab, has the preview of the root object of the window. Without a root object it is hidden:
+
+- **Preview** starts it and stops it. Changes in the tabs go straight into the components, so the preview shows them at once, and they stay.
+- **Grab** chooses **Grab YASP Chain**, or the tool from before when it is chosen already. With **Auto Preview**, the tool starts the preview of the root object of the window rather than of the selected character, and stops it with the next tool. A preview that already runs is used as it is.
+- **Restart** starts the preview again from the rest pose, without stopping it.
+- **Speed**: how fast the preview runs, from 0 to 2. At 1 it runs as fast as time passes, at 0 it stands still.
+- **Test Motion** moves the root object during the preview, so that its chains swing. Nothing of it stays in the scene.
+  - **Swing**: from side to side.
+  - **Turn**: around its up axis, 60° each way.
+  - **Bounce**: up and down.
+  - **Animator Controller**: plays the controller that you assign next to it, such as a walk or a dance, without root motion. Only the poses of the bones that its clips animate reach the character. Blend shapes, objects that switch on and off and everything else that it animates stay as they are. State Machine Behaviours and Animation Events don't run.
+- **Show in Scene View**: see [Scene view](#scene-view).
+
+A preview that was started here goes on while you select something else. It stops when the window closes, or when you clear the root object or choose one below another object at the top of the hierarchy. Speed and Test Motion change the preview of the root object of the window while the window is open, also one that was started elsewhere.
+
+Swing, Turn and Bounce move the root object, and Animator Controller the bones that it animates. During the preview you can't move these, like the simulated bones.
+
+## Scene view
+
+Selected components draw their bones, limits, colliders and sources. A selected chain also draws the global colliders that it collides with, and a selected YASP Grabber draws its Radius as a ball. **Show in Scene View**, in the foot of YASP Manager, while it has a root object, or in **Edit > Preferences > YASP**, changes that:
+
+- **Selected**: only what is selected. This is the default.
+- **All**: everything.
+- **None**: nothing.
+
+### Edit YASP
+
+To change settings with the mouse, choose **Edit YASP** in the tools of the Scene view, or press Shift+E there. Its icon is a purple chain with a pencil. It works on the character of the selected object: its chains, colliders and constraints get dots. Click one for its handles:
+
+| Click | What you can drag |
+|---|---|
+| A joint of a chain | Radius, limits and Tip Offset of that bone. Click another joint for another bone. |
+| A collider | Position, rotation, radius and height |
+| A constraint | Its offsets. On a Parent constraint, click a source for another one. |
+
+Selected components show their handles too. A click that reaches no dot or handle changes nothing, so that the selection stays. Select another character in the Hierarchy. While nothing with YASP components is selected, a click selects as usual in Unity, so you can click a character in the Scene view.
+
+In the Tool Settings overlay:
+
+- **Chains**, **Colliders** and **Constraints**: which of them get dots and handles. All of them are on at first.
+- **Sync Selection**: clicking a dot also selects its object. On at first. YASP Manager has the same option.
+- **Drag changes**: what the radius and the limits of a chain change.
+  - **Value**: the value of the setting. With a curve, the whole chain changes. This is the default.
+  - **This bone**: only the setting at this bone, through its curve. The first drag switches the curve on, with a key at every bone, so that the other bones keep their value.
+
+### Grab YASP Chain
+
+**Grab YASP Chain**, a purple chain with an arrow in the tools of the Scene view, or Shift+G there, pulls bones of chains with **Can Be Grabbed**, during the preview or in Play Mode. Click the right button while dragging to let go with a pose. Nothing of it is saved. See [Grabbing and posing](grabbing.md).
+
+With **Auto Preview** in the Tool Settings overlay, which is on at first, choosing the tool starts the preview of the selected character. Choosing another tool stops that preview again. A preview that already runs is used as it is, and goes on afterwards. Until it has started a preview, selecting a character starts one. After Play Mode, it starts again if the tool is still chosen.
+
+**All Chains**, next to it, also pulls chains without **Can Be Grabbed** in the preview, to feel how they move without changing them. Off at first. Letting go with a pose still needs **Can Be Posed**. It makes no difference in Play Mode, where it is grayed out, or in the game.
+
+While the tool is chosen, selecting something else doesn't stop the preview, and a click that doesn't reach a bone changes nothing. Without a preview or Play Mode, a click selects as usual in Unity, so you can click a character in the Scene view.
+
+Change the shortcuts in **Edit > Shortcuts**, under **YASP**.
+
+## Setup hints
+
+The top row of an Inspector points out problems, such as a source that was deleted. It says what is wrong in a few words, in amber, and how many more problems there are, such as "+2". The mouse on it shows all of them in full. A click lists them below the row, with buttons such as **Set Radius**, **Set Tip Offset** and **Activate**, and the objects that they are about, and a second click closes the list. YASP Animator Output has no Preview, so its hints are right of the name of **Parameters**, in its title row, and a click lists them below that row. In [YASP Manager](manager.md#problems), the rows of its list show ⚠ instead, and a line at the bottom of the tab shows the problems of the selected ones. Switch the hints off with **Show Setup Hints** in **Edit > Preferences > YASP**. YASP Manager then still shows ⚠ and how many rows have a problem.

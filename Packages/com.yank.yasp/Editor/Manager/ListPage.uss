@@ -1,0 +1,207 @@
+/* The tabs of YASP Manager that list components: Chains, Colliders, Constraints and Wind. Goes with YaspUI.uss, whose variables
+   it uses. */
+
+.yasp-listpage__count {
+    flex-shrink: 0;
+    -unity-text-align: middle-left;
+}
+
+/* Without a selection the search and the list take the whole page. */
+.yasp-listpage__side {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.yasp-listpage__list {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-height: 0;
+}
+
+/* With one, the list is as high as the user dragged it, and the Inspector below gets the rest. */
+.yasp-listpage--picked .yasp-listpage__side {
+    flex-grow: 0;
+    flex-basis: auto;
+}
+
+.yasp-listpage--picked .yasp-listpage__list {
+    flex-grow: 0;
+    flex-basis: auto;
+    min-height: 44px;
+}
+
+/* On the left, it is as wide as the user dragged it, and the Inspector on the right gets the rest. */
+.yasp-listpage--left {
+    flex-direction: row;
+}
+
+.yasp-listpage--left.yasp-listpage--picked .yasp-listpage__side {
+    flex-shrink: 0;
+}
+
+.yasp-listpage--left.yasp-listpage--picked .yasp-listpage__list {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-height: 0;
+}
+
+/* The notice lies on the lower end of the page: the last rows stay above it. */
+.yasp-pages--notice .yasp-listpage__list {
+    margin-bottom: 31px;
+}
+
+.yasp-pages--notice .yasp-listpage--picked .yasp-listpage__list {
+    margin-bottom: 0;
+}
+
+.yasp-pages--notice .yasp-listpage--left.yasp-listpage--picked .yasp-listpage__list {
+    margin-bottom: 31px;
+}
+
+/* Drag it to make the list higher or lower, or wider or narrower on the left. */
+.yasp-listpage__split {
+    flex-shrink: 0;
+    height: 5px;
+    border-top-width: 1px;
+    border-bottom-width: 1px;
+    border-color: var(--yasp-border);
+    background-color: rgba(0, 0, 0, 0.1);
+    cursor: resize-vertical;
+}
+
+.yasp-listpage--left .yasp-listpage__split {
+    width: 5px;
+    height: auto;
+    border-top-width: 0;
+    border-bottom-width: 0;
+    border-left-width: 1px;
+    border-right-width: 1px;
+    cursor: resize-horizontal;
+}
+
+.yasp-listpage__edit {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-width: 0;
+    min-height: 60px;
+}
+
+/* ── A row ── */
+
+.yasp-listrow--on {
+    border-left-color: rgb(76, 155, 232);
+    background-color: rgba(76, 155, 232, 0.22);
+}
+
+.yasp-listrow--on:hover {
+    background-color: rgba(76, 155, 232, 0.3);
+}
+
+.yasp-listrow__name {
+    flex-shrink: 1;
+    min-width: 24px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.yasp-listrow__kind {
+    flex-shrink: 0;
+    margin: 0 0 0 6px;
+    padding: 0;
+    opacity: 0.6;
+    white-space: nowrap;
+}
+
+/* Why it does nothing although its box is ticked. */
+.yasp-listrow__state {
+    flex-shrink: 1;
+    min-width: 0;
+    margin: 0 0 0 6px;
+    padding: 0;
+    opacity: 0.6;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* The end of the path is closer to the object, so the beginning gives way. Unity makes the shortened text a little too wide, so
+   the padding keeps its last letter. */
+.yasp-listrow__path {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-width: 0;
+    margin: 0 0 0 6px;
+    padding: 0 3px 0 0;
+    opacity: 0.6;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    -unity-text-overflow-position: start;
+    white-space: nowrap;
+}
+
+/* Gray is hard to read on the blue of a selected row, most of all in the dark theme: these keep a contrast of 4.5, also with the
+   mouse on the row. */
+.yasp-listrow--on > .yasp-listrow__kind,
+.yasp-listrow--on > .yasp-listrow__state,
+.yasp-listrow--on > .yasp-listrow__path {
+    opacity: 0.92;
+}
+
+.yasp-light .yasp-listrow--on > .yasp-listrow__kind,
+.yasp-light .yasp-listrow--on > .yasp-listrow__state,
+.yasp-light .yasp-listrow--on > .yasp-listrow__path {
+    opacity: 0.7;
+}
+
+/* It does nothing now. Its box, ⚠ and Find stay as they are. With both classes, so that it counts more than being selected. */
+.yasp-listrow.yasp-listrow--off > .yasp-listrow__name {
+    opacity: 0.5;
+}
+
+.yasp-listrow.yasp-listrow--off > .yasp-listrow__kind,
+.yasp-listrow.yasp-listrow--off > .yasp-listrow__state,
+.yasp-listrow.yasp-listrow--off > .yasp-listrow__path {
+    opacity: 0.4;
+}
+
+.yasp-listrow__problem {
+    margin-left: 4px;
+    color: rgb(230, 160, 60);
+}
+
+.yasp-light .yasp-listrow__problem {
+    color: rgb(190, 110, 0);
+}
+
+.yasp-listrow > .yasp-button {
+    height: 18px;
+    margin-left: 4px;
+    padding: 0 6px;
+}
+
+/* ── Below the list ── */
+
+.yasp-listpage__actions {
+    flex-shrink: 0;
+    padding: 0 8px 4px 8px;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--yasp-border);
+}
+
+.yasp-listpage__inspector {
+    padding: 4px 0 4px 0;
+}
+
+.yasp-listpage__inspector > .yasp-title {
+    margin: 0 8px;
+}

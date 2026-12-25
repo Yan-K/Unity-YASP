@@ -1,0 +1,32 @@
+# YASP
+
+[English](../index.md) | [日本語](../ja/index.md)
+
+Unity 的骨骼物理和 constraint，支援 Unity 2022.3 以上。
+
+安裝方法和第一條尾巴的做法，寫在 repo 的 README。
+
+| 頁面 | 內容 |
+|---|---|
+| [鏈](chains.md) | 會晃的骨頭：頭髮、裙子、尾巴 |
+| [Collider](colliders.md) | 骨頭會碰到的東西，包含別的角色身上的，還有 YASP Manager 的 Body 分頁 |
+| [Constraint](constraints.md) | 跟著別的物件動的物件 |
+| [抓取和擺姿勢](grabbing.md) | 用手和滑鼠拉骨頭，還有會留下來的形狀 |
+| [風](wind.md) | 吹在每一條鏈上的風 |
+| [Animator 輸出](animator-output.md) | 跟著鏈變化的參數 |
+| [YASP Manager](manager.md) | 角色的鏈、collider、constraint 和風的清單，一次修改好幾個，問題 |
+| [預覽和 Scene view](preview.md) | 不進 Play Mode 也能動，也能在 YASP Manager 用測試動作、把手、提示 |
+| [專案設定](project-settings.md) | 模擬在什麼時候跑、用哪一種時間 |
+| [順序和瞬移](order-and-teleports.md) | 誰先誰後、突然的移動、關掉再打開、先跑幾秒、搭車、暫停 |
+| [已知的限制](known-limits.md) | 還沒有的功能，和可能出問題的地方 |
+| [腳本](scripting.md) | 方法和事件，附範例，也有多人連線用的 |
+
+所有元件都在 **Add Component > YASP** 底下。
+
+## 範例
+
+在 Package Manager 選 YASP，再到 **Samples** 匯入。
+
+- **Tail**：一條用 Parent constraint 接在移動的身體上的尾巴，會晃、會撞到球，還會改 Animator 的參數。
+- **Interaction**：兩個角色互相走過對方。它們的身體是全域 collider，會把對方的尾巴推開。有風在吹，在 Play Mode 裡可以用滑鼠拉尾巴。拖曳時按右鍵，尾巴會留在那個形狀。
+- **Timeline**：給 Timeline 用的標記，需要 Timeline 套件。Timeline 經過標記時，鏈會回到它們繞著晃的姿勢，沒有任何動作，適合鏡頭切換的時候。在標記上設 **Settle Seconds**，鏈還會先跑幾秒。把 **YASP Marker Receiver** 加到軌道綁定的物件上，例如角色的 Animator，再把 **YASP Reset Motion** 標記放到那條軌道上。Timeline 最上方的標記，則把 receiver 放在 Playable Director 上。它會重設那個物件和它底下所有的鏈，包含停用的。

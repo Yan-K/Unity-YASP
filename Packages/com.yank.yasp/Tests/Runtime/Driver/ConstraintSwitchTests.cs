@@ -1,0 +1,223 @@
+using NUnit.Framework;
+using Unity.Mathematics;
+using UnityEngine;
+using YanK.Yasp.Core;
+
+namespace YanK.Yasp.Tests.Driver
+{
+    // Constraints that are switched off and on again. The acceptance tests do the same things in their own way, with the same numbers:
+    // see ConstraintCaseTests.
+    public class ConstraintSwitchTests : DriverFixture
+    {
+        // What switches it.
+        public enum Switch
+        {
+            Active,
+            Component,
+            ObjectAbove
+        }
+
+        // What happens to the simulation while it is off.
+        public enum Meanwhile
+        {
+            // Nothing is on, so it doesn't run at all.
+            Stopped,
+            Running,
+            BuiltAgain
+        }
+
+        private static readonly Vector3 kOwn = new Vector3(1f, 2f, 3f);
+
+        private Transform _top;
+        private Transform _body;
+        private Transform _target;
+        private Transform _source;
+        private YaspPositionConstraint _constraint;
+
+        [SetUp]
+        public void BuildScene()
+        {
+            Settings.Timing = SimulationTiming.Manual;
+            _top = New("Top");
+            _body = New("Body", _top);
+            _target = New("Target", _body);
+            _target.localPosition = kOwn;
+            _source = New("Source");
+            _source.position = new Vector3(10f, 20f, 30f);
+            _constraint = _target.gameObject.AddComponent<YaspPositionConstraint>();
+            _constraint.Sources.Add(new ConstraintSource(_source));
+        }
+
+        // constraints.md, C14 and C19. They don't go back to what they were when it was switched off.
+        [Test]
+        public void OtherAxesKeepTheirOwnValue([Values] Switch way, [Values] Meanwhile meanwhile)
+        {
+            _constraint.PositionAxes = new AxisMask(true, false, false);
+            Prepare(meanwhile);
+            for (int frame = 0; frame < 12; frame++)
+            {
+                if (frame == 4) Turn(way, false);
+                if (frame == 6) Change(meanwhile);
+                if (frame == 8) Turn(way, true);
+                _target.localPosition = kOwn * (1f + frame);
+                YaspSimulation.Simulate(kStep);
+                bool on = frame < 4 || frame >= 8;
+                AssertSame(new Vector3(on ? 10f : 1f + frame, 2f * (1f + frame), 3f * (1f + frame)), _target.localPosition, $"Frame {frame}:");
+            }
+        }
+
+        // C14. The ones that are turned off later stay where the constraint has moved them, until something else moves them.
+        [Test]
+        public void AxesThatAreTurnedOffStay([Values] bool rebuild)
+        {
+            YaspSimulation.Simulate(kStep);
+            YaspSimulation.Simulate(kStep);
+            AssertSame(_source.position, _target.localPosition, "Before:");
+            _constraint.PositionAxes = new AxisMask(true, false, false);
+            if (rebuild) _constraint.Sources.Add(new ConstraintSource(_source));
+            for (int frame = 0; frame < 3; frame++)
+            {
+                YaspSimulation.Simulate(kStep);
+                AssertSame(new Vector3(10f, 20f, 30f), _target.localPosition, $"Frame {frame}:");
+            }
+            _target.localPosition = new Vector3(7f, 8f, 9f);
+            for (int frame = 0; frame < 3; frame++)
+            {
+                YaspSimulation.Simulate(kStep);
+                AssertSame(new Vector3(10f, 8f, 9f), _target.localPosition, $"Moved, frame {frame}:");
+            }
+        }
+
+        // C19. Another constraint on the same target still runs, but the part of this one stays.
+        [Test]
+        public void TheTargetStaysWhenOneOfTwoIsSwitchedOff()
+        {
+            var turn = _target.gameObject.AddComponent<YaspRotationConstraint>();
+            turn.Sources.Add(new ConstraintSource(_source));
+            YaspSimulation.Simulate(kStep);
+            YaspSimulation.Simulate(kStep);
+            _constraint.Active = false;
+            _source.SetPositionAndRotation(Vector3.zero, new Quaternion(0f, 0.6f, 0f, 0.8f));
+            for (int frame = 0; frame < 3; frame++)
+            {
+                YaspSimulation.Simulate(kStep);
+                AssertSame(new Vector3(10f, 20f, 30f), _target.localPosition, $"Frame {frame}:");
+                AssertSame(_source.rotation, _target.rotation, $"Frame {frame}:");
+            }
+        }
+
+        // C16 and C19. It holds the target where it was held before, and not where that is then.
+        [Test]
+        public void HoldsTheTargetAgain([Values] Switch way, [Values] Meanwhile meanwhile)
+        {
+            _constraint.HoldInWorld = true;
+            Prepare(meanwhile);
+            YaspSimulation.Simulate(kStep);
+            _body.localPosition = new Vector3(5f, 0f, 0f);
+            YaspSimulation.Simulate(kStep);
+            AssertSame(kOwn, _target.position, "Held:");
+
+            Turn(way, false);
+            YaspSimulation.Simulate(kStep);
+            _body.localPosition = Vector3.zero;
+            YaspSimulation.Simulate(kStep);
+            AssertSame(new Vector3(-4f, 2f, 3f), _target.position, "Off:");
+
+            Change(meanwhile);
+            YaspSimulation.Simulate(kStep);
+            Turn(way, true);
+            YaspSimulation.Simulate(kStep);
+            AssertSame(kOwn, _target.position, "Held again:");
+            _body.localPosition = new Vector3(0f, 9f, 0f);
+            YaspSimulation.Simulate(kStep);
+            AssertSame(kOwn, _target.position, "Held again:");
+        }
+
+        // C15 and C19.
+        [Test]
+        public void SmoothingStartsFromWhereTheTargetIsThen([Values] Switch way, [Values] Meanwhile meanwhile)
+        {
+            _constraint.SmoothingSeconds = 0.5f;
+            Prepare(meanwhile);
+            for (int frame = 0; frame < 30; frame++)
+            {
+                if (frame == 10) Turn(way, false);
+                if (frame == 12) _target.localPosition = kOwn;
+                if (frame == 14) Change(meanwhile);
+                if (frame == 16) Turn(way, true);
+                YaspSimulation.Simulate(kStep);
+                if (frame < 10 || frame >= 16)
+                    AssertSame(Vector3.Lerp(_source.position, kOwn, math.exp(-(frame < 10 ? frame + 1 : frame - 15) * kStep / 0.5f)), _target.position, $"Frame {frame}:");
+            }
+        }
+
+        // C15. Something else moves the target in every frame before the simulation runs, but nothing can be seen of that.
+        [Test]
+        public void SmoothingOnAnAnimatedTarget()
+        {
+            _constraint.SmoothingSeconds = 0.5f;
+            for (int frame = 0; frame < 10; frame++)
+            {
+                _target.localPosition = kOwn * (1f + frame);
+                YaspSimulation.Simulate(kStep);
+                AssertSame(Vector3.Lerp(_source.position, kOwn, math.exp(-(frame + 1) * kStep / 0.5f)), _target.localPosition, $"Frame {frame}:");
+            }
+        }
+
+        // C15. The new parent is somewhere else, but nothing can be seen of that.
+        [Test]
+        public void SmoothingGoesOnBelowAnotherParent([Values] bool inAnotherCharacter)
+        {
+            _constraint.SmoothingSeconds = 0.5f;
+            _body.localPosition = new Vector3(5f, 0f, 0f);
+            Transform other = New("Other", inAnotherCharacter ? null : _top);
+            other.localPosition = new Vector3(0f, -3f, 8f);
+            Vector3 start = _target.position;
+            for (int frame = 0; frame < 30; frame++)
+            {
+                if (frame == 10) _target.SetParent(other, true);
+                YaspSimulation.Simulate(kStep);
+                AssertSame(Vector3.Lerp(_source.position, start, math.exp(-(frame + 1) * kStep / 0.5f)), _target.position, $"Frame {frame}:");
+            }
+        }
+
+        // Only the object that the component is on counts.
+        [Test]
+        public void TheObjectOfTheTargetDoesNotCount()
+        {
+            Transform holder = New("Holder", _top);
+            Object.DestroyImmediate(_constraint);
+            _constraint = holder.gameObject.AddComponent<YaspPositionConstraint>();
+            _constraint.ConstrainedObject = _target;
+            _constraint.Sources.Add(new ConstraintSource(_source));
+            _body.gameObject.SetActive(false);
+            YaspSimulation.Simulate(kStep);
+            AssertSame(_source.position, _target.position);
+
+            holder.gameObject.SetActive(false);
+            _source.position = Vector3.zero;
+            YaspSimulation.Simulate(kStep);
+            AssertSame(new Vector3(10f, 20f, 30f), _target.position);
+        }
+
+        // Another constraint of the same character keeps the simulation running.
+        private void Prepare(Meanwhile meanwhile)
+        {
+            if (meanwhile == Meanwhile.Stopped) return;
+            var other = New("Other", _top).gameObject.AddComponent<YaspPositionConstraint>();
+            other.Sources.Add(new ConstraintSource(_source));
+        }
+
+        private void Change(Meanwhile meanwhile)
+        {
+            if (meanwhile == Meanwhile.BuiltAgain) New("New", _top).gameObject.AddComponent<YaspRotationConstraint>().Sources.Add(new ConstraintSource(_source));
+        }
+
+        private void Turn(Switch way, bool on)
+        {
+            if (way == Switch.Active) _constraint.Active = on;
+            else if (way == Switch.Component) _constraint.enabled = on;
+            else _body.gameObject.SetActive(on);
+        }
+    }
+}

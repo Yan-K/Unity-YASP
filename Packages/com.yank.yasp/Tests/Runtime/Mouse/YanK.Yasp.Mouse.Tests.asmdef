@@ -1,0 +1,29 @@
+{
+    "name": "YanK.Yasp.Mouse.Tests",
+    "rootNamespace": "YanK.Yasp.Tests.Mouse",
+    "references": [
+        "YanK.Yasp",
+        "YanK.Yasp.Mouse",
+        "UnityEngine.TestRunner",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.ugui",
+            "expression": "1.0.0",
+            "define": "YASP_UGUI"
+        }
+    ],
+    "noEngineReferences": false
+}

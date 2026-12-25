@@ -1,0 +1,690 @@
+# スクリプト
+
+すべて、名前空間 `YanK.Yasp` にあります。スクリプトにアセンブリ定義がある場合は、`YanK.Yasp` への参照を追加してください。
+
+Inspector のすべての設定は、コンポーネントのプロパティです。変更は次のシミュレーションから反映され、動きはそのまま続きます。
+
+設定の範囲から外れた値は、範囲内に収められます。
+
+## 設定を変える
+
+数値は、チェーン全体で同じ値になります。`CurveValue` を使うと、ルート（0）から末端（1）までのカーブを追加でき、数値にカーブの値が掛けられます。
+
+```csharp
+using UnityEngine;
+using YanK.Yasp;
+
+public class WetHair : MonoBehaviour
+{
+    [SerializeField] private YaspChain hair;
+
+    public void MakeWet()
+    {
+        hair.Sway = 0.2f;
+        hair.Gravity = new CurveValue(0.5f, AnimationCurve.Linear(0f, 0.5f, 1f, 1f));
+    }
+
+    // Keeps the curve and only changes the number.
+    public void Dry() => hair.Gravity = hair.Gravity.WithValue(0.1f);
+}
+```
+
+## 設定をコピーする：Capture と Apply
+
+`Capture` は、Inspector の線より下にあるすべての設定と、Radius のコピーを返します。`Apply` は、それをチェーンにコピーします。
+
+```csharp
+using UnityEngine;
+using YanK.Yasp;
+
+public class CopySettings : MonoBehaviour
+{
+    [SerializeField] private YaspChain from;
+    [SerializeField] private YaspChain to;
+
+    private void Start()
+    {
+        ChainSettings settings = from.Capture();
+        settings.ReturnStrength = 0.3f;
+        to.Apply(settings);
+    }
+}
+```
+
+## Presets
+
+プリセットには、Radius を除いて同じ設定が入っています。`ApplyTo` は、Inspector の **Presets** と同じように、チェーンの Radius をそのまま残します。`CopyFrom` は、設定をプリセットに保存します。
+
+```csharp
+using UnityEngine;
+using YanK.Yasp;
+
+public class UsePreset : MonoBehaviour
+{
+    [SerializeField] private YaspChain chain;
+    [SerializeField] private YaspPreset preset;
+
+    private void Start() => preset.ApplyTo(chain);
+}
+```
+
+## チェーン付きのオブジェクトを作る
+
+チェーン付きのオブジェクトは、先に作っておき、同じフレームの中で後から配置できます。
+
+```csharp
+using UnityEngine;
+
+public class Hats : MonoBehaviour
+{
+    [SerializeField] private GameObject hat;
+    [SerializeField] private Transform head;
+
+    public void PutOn()
+    {
+        Transform made = Instantiate(hat, head).transform;
+        made.localPosition = new Vector3(0f, 0.2f, 0f);
+    }
+}
+```
+
+帽子の最上位のオブジェクトにチェーンがあり、キャラクターに Animator があって、キャラクターもこのフレームで新しく作られた場合は、位置を `Instantiate` に渡してください。[最初のボーンを動かす](order-and-teleports.md#最初のボーンを動かす)を参照してください。チェーンの付いたオブジェクトで `Transform.Rotate` を呼び出す前にも、参照してください。
+
+## テレポート
+
+キャラクターを別の場所に動かした後に、`Teleport` を呼び出します。ボーンは形と揺れを保ったまま一緒に移動します。Detect Teleports がオフでも機能します。
+
+```csharp
+using UnityEngine;
+using YanK.Yasp;
+
+public class Respawn : MonoBehaviour
+{
+    public void MoveTo(Vector3 place)
+    {
+        transform.position = place;
+        foreach (YaspChain chain in GetComponentsInChildren<YaspChain>()) chain.Teleport();
+    }
+}
+```
+
+## やり直す：ResetMotion
+
+`ResetMotion` は、ボーンを揺れの中心になるポーズに戻し、動きのない状態にします。
+
+```csharp
+using UnityEngine;
+using YanK.Yasp;
+
+public class CalmDown : MonoBehaviour
+{
+    public void StopSwinging()
+    {
+        foreach (YaspChain chain in GetComponentsInChildren<YaspChain>()) chain.ResetMotion();
+    }
+}
+```
+
+## 落ち着かせる：Settle
+
+`Settle` は、次のフレームが表示される前に、周りのものがすべて止まった状態で、チェーンをその場で数秒間動かします。そのため、カットが切り替わった後、髪はすでに自然に垂れていて、何も揺れません。同じフレームの前に何度呼び出しても加算されず、最も長いものが使われます。オフになっているチェーンは、オンにしたときに落ち着かせる処理を行います。
+
+```csharp
+using UnityEngine;
+using YanK.Yasp;
+
+public class Arrive : MonoBehaviour
+{
+    public void AppearAt(Vector3 place)
+    {
+        transform.position = place;
+        foreach (YaspChain chain in GetComponentsInChildren<YaspChain>())
+        {
+            chain.ResetMotion();
+            chain.Settle(1f);
+        }
+    }
+}
+```
+
+`YaspSimulation.Settle(seconds)` は、シーンのすべてのチェーンを落ち着かせます。`YaspSimulation.Settle(character, seconds)` は、ルートがそのキャラクターまたはその下にあるチェーンを落ち着かせます。この 2 つは Play Mode でだけ機能します。`YaspChain.Settle` は、[プレビュー](preview.md)でも機能します。
+
+1 秒ごとに、実際に 1 秒動かすのと同じだけの処理が必要です。負の秒数、NaN、無限大を渡すと、`ArgumentOutOfRangeException` がスローされます。
+
+## 乗り物に乗る：SetMovementBase
+
+`YaspSimulation.SetMovementBase` は、キャラクターのすべてのチェーンに [Movement Base](order-and-teleports.md#movement-base) をまとめて設定します。対象は、そのオブジェクトまたはその下にあるチェーンと、ルートがそこにあるチェーンです。null を渡すと解除されます。Play Mode 以外でも機能します。
+
+```csharp
+using UnityEngine;
+using YanK.Yasp;
+
+public class Seat : MonoBehaviour
+{
+    [SerializeField] private Transform car;
+
+    public void GetIn(Transform character) => YaspSimulation.SetMovementBase(character, car);
+
+    public void GetOut(Transform character) => YaspSimulation.SetMovementBase(character, null);
+}
+```
+
+車が階層でキャラクターの上にある必要はありません。乗り降りのときにボーンが飛ぶことはありません。
+
+## シミュレーションの後でボーンを読む
+
+`YaspSimulation.AfterSimulate` は、ボーンが書き込まれた後に毎回、同じフレームの中で呼び出されます。`LateUpdate` では、ボーンはまだシミュレーション前のポーズです。
+
+```csharp
+using UnityEngine;
+using YanK.Yasp;
+
+public class FollowTip : MonoBehaviour
+{
+    [SerializeField] private Transform tip;
+
+    private void OnEnable() => YaspSimulation.AfterSimulate += Follow;
+
+    private void OnDisable() => YaspSimulation.AfterSimulate -= Follow;
+
+    private void Follow() => transform.position = tip.position;
+}
+```
+
+シーンに YASP のコンポーネントが 1 つもない間は、呼び出されません。あるスクリプトで例外が発生すると Console に表示され、ほかのスクリプトはすべてそのまま呼び出されます。
+
+## チェーンの値を読む
+
+`Outputs` には、[YASP Animator Output](animator-output.md) と同じ値があります。それぞれ 0 から 1 までの `Angle`、`Stretch`、`Squash` と、`IsGrabbed`、`IsPosed` です。これらは、前回のシミュレーションの結果です。
+
+```csharp
+using UnityEngine;
+using YanK.Yasp;
+
+public class TailSound : MonoBehaviour
+{
+    [SerializeField] private YaspChain tail;
+    [SerializeField] private AudioSource sound;
+
+    private void OnEnable() => YaspSimulation.AfterSimulate += SetVolume;
+
+    private void OnDisable() => YaspSimulation.AfterSimulate -= SetVolume;
+
+    private void SetVolume() => sound.volume = tail.Outputs.Angle;
+}
+```
+
+Animator に送るには、コンポーネントを追加します。
+
+```csharp
+using UnityEngine;
+using YanK.Yasp;
+
+public class TailToAnimator : MonoBehaviour
+{
+    [SerializeField] private YaspChain tail;
+    [SerializeField] private Animator animator;
+
+    private void Start()
+    {
+        var output = tail.gameObject.AddComponent<YaspAnimatorOutput>();
+        output.Chain = tail;
+        output.Animator = animator;
+        output.AngleParameter = "Tail Angle";
+    }
+}
+```
+
+## チェーンを追加する
+
+チェーンは、オンになったときに静止ポーズを取得します。そのため、オフにしたオブジェクトにチェーンを追加し、すべて設定してから、そのオブジェクトをオンにしてください。オブジェクトは、ボーンと同じキャラクターの一部でなければなりません。
+
+```csharp
+using UnityEngine;
+using YanK.Yasp;
+
+public class AddTail : MonoBehaviour
+{
+    [SerializeField] private Transform firstBone;
+    [SerializeField] private Transform leg;
+
+    private void Start()
+    {
+        var capsule = leg.gameObject.AddComponent<YaspCollider>();
+        capsule.Shape = ColliderShape.Capsule;
+        capsule.Radius = 0.08f;
+        capsule.Height = 0.5f;
+
+        var holder = new GameObject("Tail Physics");
+        holder.SetActive(false);
+        holder.transform.SetParent(transform, false);
+
+        var chain = holder.AddComponent<YaspChain>();
+        chain.Root = firstBone;
+        chain.ReturnStrength = 0.2f;
+        chain.Sway = 0.8f;
+        chain.Radius = 0.05f;
+        chain.Colliders = new[] { capsule };
+
+        holder.SetActive(true);
+    }
+}
+```
+
+## つかんでポーズを付ける
+
+つかめるのは、**Can Be Grabbed** がオンのチェーンだけです。また、Play Mode でだけつかめます。[つかむ操作とポーズ](grabbing.md)を参照してください。
+
+次の例は、ゲームのコントローラーなどのポインターでボーンを引っ張ります。
+
+```csharp
+using UnityEngine;
+using YanK.Yasp;
+
+public class PullWithPointer : MonoBehaviour
+{
+    [SerializeField] private Camera view;
+
+    private ChainGrab held;
+    private float depth;
+
+    public void Press(Vector2 screenPoint)
+    {
+        Ray ray = view.ScreenPointToRay(screenPoint);
+        if (YaspSimulation.TryGrab(ray, 0.02f, out held)) depth = Vector3.Dot(held.Position - ray.origin, ray.direction);
+    }
+
+    // Before the simulation, for example in Update. The joint keeps its distance from the camera.
+    public void Drag(Vector2 screenPoint)
+    {
+        if (held == null || !held.IsHeld) return;
+        Ray ray = view.ScreenPointToRay(screenPoint);
+        held.MoveTo(ray.origin + ray.direction * depth);
+    }
+
+    public void LetGo(bool keepShape)
+    {
+        if (held == null) return;
+        if (keepShape) held.ReleaseAndPose();
+        else held.Release();
+        held = null;
+    }
+}
+```
+
+- **つかむ：** `YaspSimulation.TryGrab` は、すべてのチェーンの中から、点に最も近い関節をつかみます。レイを渡した場合はレイに最も近い関節で、レイに沿って最初にあるボーンが優先されます。距離は、ボーンの表面がどこまで離れていてもよいかを表します。`YaspChain.Grab` は、1 つのボーンの位置をつかみます。`atTip` を指定すると、最後のボーンの末端をつかみます。関節は `MoveTo` を呼び出すまでその場にとどまります。`Grab` の場合は、渡した位置へ動きます。
+- **`ChainGrab`** は、1 つの手を表します。`MoveTo` は、次のシミュレーションから関節が向かう位置を設定します。`Release` は手を離し、`ReleaseAndPose` はポーズを残して手を離します。一度離すと、`IsHeld` はその後ずっと false になります。手が自動的に離れたときも同じです。`Chain`、`Bone`、`AtTip`、`Position` は、何をどこでつかんでいるかを示します。`GetGrabs` は、チェーンをつかんでいる手の一覧を取得します。
+- **現在の状態と、前回のシミュレーションの結果：** チェーンの `IsGrabbed` と `IsPosed` は、現在の状態を示し、呼び出しの直後から正しい値になります。`Outputs.IsGrabbed` と `Outputs.IsPosed` は、YASP Animator Output と同じように、前回のシミュレーションの結果を示します。
+- チェーンの**イベント**は、シミュレーションの後に発生します。`Grabbed` と `Released` は `ChainGrab` を、`Posed` と `PoseCleared` はチェーンを渡します。`Released` は、手が自動的に離れたときにも発生します。
+- **ポーズ：** `CapturePose` は、保存や送信ができるように、ポーズを単純な数値で返します。`ApplyPose` はポーズを置き換え、ボーンは自動的にそのポーズへ動きます。空のポーズは `ClearPose` と同じです。これらには **Can Be Posed** が必要です。それぞれの `BonePose` は、`GetBones` のリストでの順番でボーンを表します。リストはルートが先頭で、チェーンのボーンが同じなら、どこでも同じ順番になります。
+- チェーンをつかめないとき、チェーンがオフのとき、最初のシミュレーションの前、Play Mode 以外では、つかむ操作は null または false を返します。
+
+次の例は、手が最後に残した髪の形を保存し、後でその形に戻します。
+
+```csharp
+using UnityEngine;
+using YanK.Yasp;
+
+public class SavedHairstyle : MonoBehaviour
+{
+    [SerializeField] private YaspChain hair;
+
+    private string saved;
+
+    private void OnEnable() => hair.Posed += Save;
+
+    private void OnDisable() => hair.Posed -= Save;
+
+    private void Save(YaspChain chain) => saved = JsonUtility.ToJson(chain.CapturePose());
+
+    public void Restore()
+    {
+        if (saved != null) hair.ApplyPose(JsonUtility.FromJson<ChainPose>(saved));
+    }
+}
+```
+
+## つかんだ状態とポーズを共有する
+
+YASP は、ネットワークには何も送信しません。ただし、つかんでいるものとポーズを、キャラクターを所有するコンピューターで読み取り、ほかのコンピューターで適用すると、同じように表示できます。メッセージをどのように届けるかは、マルチプレイヤーのフレームワークしだいです。
+
+```csharp
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using YanK.Yasp;
+
+[Serializable]
+public class ChainMessage
+{
+    public List<HeldJoint> Held = new List<HeldJoint>();
+    public ChainPose Pose = new ChainPose();
+}
+
+[Serializable]
+public struct HeldJoint
+{
+    // The place of the bone in the list of YaspChain.GetBones.
+    public int Bone;
+    public bool AtTip;
+
+    // Relative to the character, so that it is right wherever the character is shown.
+    public Vector3 Position;
+}
+
+public class ChainSync
+{
+    private readonly YaspChain chain;
+    private readonly List<Transform> bones = new List<Transform>();
+    private readonly List<ChainGrab> grabs = new List<ChainGrab>();
+
+    public ChainSync(YaspChain chain) => this.chain = chain;
+
+    private Transform Character => chain.transform.root;
+
+    // On the computer that owns the character, for example in YaspSimulation.AfterSimulate.
+    public ChainMessage Read()
+    {
+        var message = new ChainMessage { Pose = chain.CapturePose() };
+        chain.GetBones(bones);
+        chain.GetGrabs(grabs);
+        foreach (ChainGrab grab in grabs)
+        {
+            message.Held.Add(new HeldJoint
+            {
+                Bone = bones.IndexOf(grab.Bone),
+                AtTip = grab.AtTip,
+                Position = Character.InverseTransformPoint(grab.Position)
+            });
+        }
+        return message;
+    }
+
+    // On the other computers, before their next simulation, for example in LateUpdate.
+    public void Apply(ChainMessage message)
+    {
+        chain.GetBones(bones);
+        chain.GetGrabs(grabs);
+
+        // Letting go comes first, so that a pose that the owner left behind can come after it.
+        foreach (ChainGrab grab in grabs)
+            if (!message.Held.Exists(held => Holds(grab, held))) grab.Release();
+        if (!IsSame(chain.CapturePose(), message.Pose)) chain.ApplyPose(message.Pose);
+
+        foreach (HeldJoint held in message.Held)
+        {
+            if (held.Bone < 0 || held.Bone >= bones.Count) continue;
+            Vector3 position = Character.TransformPoint(held.Position);
+            ChainGrab grab = grabs.Find(other => other.IsHeld && Holds(other, held));
+            if (grab != null) grab.MoveTo(position);
+            else chain.Grab(bones[held.Bone], position, held.AtTip);
+        }
+    }
+
+    private bool Holds(ChainGrab grab, HeldJoint held) =>
+        held.Bone >= 0 && held.Bone < bones.Count && grab.Bone == bones[held.Bone] && grab.AtTip == held.AtTip;
+
+    private static bool IsSame(ChainPose a, ChainPose b)
+    {
+        if (a.Bones.Count != b.Bones.Count) return false;
+        for (int i = 0; i < a.Bones.Count; i++)
+            if (a.Bones[i].Bone != b.Bones[i].Bone || a.Bones[i].Rotation != b.Bones[i].Rotation) return false;
+        return true;
+    }
+}
+```
+
+- チェーンの **Can Be Grabbed** と **Can Be Posed** は、すべてのコンピューターで同じにする必要があります。
+- ボーンは `GetBones` での順番として送られます。チェーンのボーンが同じなら、順番はどのコンピューターでも同じです。手の位置はキャラクターに対する相対位置で送られるので、キャラクターはどこにいてもかまいません。
+- 所有者は、自分のシミュレーションの後に読み取ります。ほかのコンピューターは、最後に受け取ったものを、次のシミュレーションの前に適用します。
+
+## コンストレイントのソースを変える
+
+`Sources` はリストです。取り出したソースはコピーなので、変更した後で書き戻してください。オフセットは、次の例のように、スクリプトが自分で設定します。**Activate** と **Zero Offsets** は Inspector にしかありません。
+
+```csharp
+using UnityEngine;
+using YanK.Yasp;
+
+public class HoldItem : MonoBehaviour
+{
+    [SerializeField] private YaspParentConstraint item;
+    [SerializeField] private Transform otherHand;
+
+    public void SwitchHands()
+    {
+        item.Sources.Clear();
+        item.Sources.Add(new ConstraintSource(otherHand) { PositionOffset = new Vector3(0f, 0.1f, 0f) });
+    }
+
+    public void SetWeight(float weight)
+    {
+        ConstraintSource source = item.Sources[0];
+        source.Weight = weight;
+        item.Sources[0] = source;
+    }
+}
+```
+
+## 手動でシミュレーションする
+
+[プロジェクト設定](project-settings.md)の **Timing** を **Manual** にすると、スクリプトが前回の呼び出しからの秒数を渡して `YaspSimulation.Simulate` を呼び出すまで、何も動きません。Timing がほかの設定のときに呼び出すと、`InvalidOperationException` がスローされます。
+
+```csharp
+using UnityEngine;
+using YanK.Yasp;
+
+public class SimulateByHand : MonoBehaviour
+{
+    private void LateUpdate() => YaspSimulation.Simulate(Time.deltaTime);
+}
+```
+
+## プロジェクト設定を変える
+
+[プロジェクト設定](project-settings.md)で作成されたファイルを割り当てます。エディターでは、Play Mode の後も変更がファイルに残ります。
+
+```csharp
+using UnityEngine;
+using YanK.Yasp;
+
+public class SlowMotion : MonoBehaviour
+{
+    [SerializeField] private YaspSettings settings;
+
+    public void KeepHairAtFullSpeed(bool on) => settings.Clock = on ? SimulationClock.Unscaled : SimulationClock.Scaled;
+}
+```
+
+## 新しいバージョンのデータ
+
+より新しいバージョンの YASP で保存されたコンポーネントは何も行わず、プロパティを設定すると `InvalidOperationException` がスローされます。これは `IsFromNewerVersion` で確認できます。使うには、YASP を更新してください。
+
+```csharp
+using UnityEngine;
+using YanK.Yasp;
+
+public class SoftTail : MonoBehaviour
+{
+    private void Start()
+    {
+        foreach (YaspChain chain in GetComponentsInChildren<YaspChain>())
+            if (!chain.IsFromNewerVersion) chain.ReturnStrength = 0.1f;
+    }
+}
+```
+
+## シーンなしでシミュレーションする
+
+`SimScene` は、コンポーネントを使わずに、単純な数値から同じシミュレーションを実行します。たとえば、エディターでアニメーションをベイクするときに使います。名前空間は `YanK.Yasp.Core` です。アセンブリ定義には、`YanK.Yasp.Core` と `Unity.Mathematics` への参照が必要です。
+
+`Save` は、以降のフレームに必要なものをすべて `SimState` にコピーします。`Restore` は、その状態に戻します。その後のフレームは、間に何も起きなかった場合とまったく同じになります。
+
+次の例は、60 フレームごとに状態を保存します。変更があったときは、まだ正しい最後の状態から始めます。
+
+```csharp
+using System;
+using System.Collections.Generic;
+using YanK.Yasp.Core;
+
+public sealed class Bake : IDisposable
+{
+    private const int FramesPerState = 60;
+
+    private readonly SimScene scene;
+    private readonly List<SimState> states = new List<SimState>();
+
+    // How many of the states are still right. The others are only kept to be used again.
+    private int count;
+
+    public Bake(SimDescription description) => scene = new SimScene(description, useJobs: true);
+
+    // First: the first frame that has changed since the last time.
+    // SetInput: calls SetInputLocal and SetInputWorld for a frame.
+    public void Run(int first, int last, Action<SimScene, int> setInput, Action<SimScene, int> readOutput)
+    {
+        count = Math.Min(count, first / FramesPerState + 1);
+        if (count > 0) scene.Restore(states[count - 1]);
+        for (int frame = Math.Max(count - 1, 0) * FramesPerState; frame <= last; frame++)
+        {
+            if (frame % FramesPerState == 0)
+            {
+                count = frame / FramesPerState + 1;
+                if (count > states.Count) states.Add(new SimState());
+                scene.Save(states[count - 1]);
+            }
+            setInput(scene, frame);
+            scene.Advance(1f / 60f);
+            readOutput(scene, frame);
+        }
+    }
+
+    public void Dispose() => scene.Dispose();
+}
+```
+
+- **サイズ：** `Advance` の後、次の入力の前に保存してください。そうしないと、状態は新しい入力も保持することになります。大きさは `SizeInBytes` で分かります。同じ `SimState` にもう一度保存しても、ガベージは発生しません。
+- **設定**は状態に含まれません。設定とは、チェーンの動き方、ウェイト、コライダー、何がオンになっているかなど、ポーズ以外のすべてのことです。静止ポーズも設定に入ります。先に設定してから、`Restore` を呼び出してください。設定は次のフレームから反映されます。
+- **別の `SimScene`** でも、同じ記述から作られていれば、その状態から続けられます。ノード、チェーン、コンストレイントが異なると、`Restore` は `ArgumentException` をスローし、何も変更しません。
+- **Burst** では、丸め方が異なります。まったく同じ数値にするには、両方のシミュレーションを Burst ありで実行するか、両方とも Burst なしで実行する必要があります。
+- **スレッド：** `useJobs: true` の場合、`SimScene` はメインスレッドでだけ使ってください。`useJobs: false` の場合は、どのスレッドでも作成、使用、破棄ができますが、同時に使えるのは 1 つのスレッドだけです。このときは Burst なしで実行されるので、かなり遅くなります。別々の `SimScene` は同時に実行できます。1 つの `SimState` から始めることもできますが、その `SimState` に何も保存していない間に限ります。
+
+### 関節をつかむ
+
+`Grab` は、次のフレームから、チェーンの関節をワールド内の指定した位置でつかみます。ルートと関節の間のボーンは、届く範囲でそこへ動き、関節より下のものはすべて関節から垂れ下がります。`MoveGrab` は手を動かします。1 フレームに複数のステップがあるときは、関節は前の位置からの経路をたどります。`Release` は手を離し、ボーンはそのときの速度のまま揺れ続けます。1 つのチェーンの複数の関節を、同時につかむこともできます。
+
+次の例は、マウスの下にあるボーンをドラッグします。
+
+```csharp
+using Unity.Mathematics;
+using YanK.Yasp.Core;
+
+public sealed class DragBone
+{
+    private readonly SimScene scene;
+    private readonly int chain;
+    private int node = -1;
+    private float depth;
+    private float3 offset;
+
+    public DragBone(SimScene scene, int chain)
+    {
+        this.scene = scene;
+        this.chain = chain;
+    }
+
+    // The ray from the camera through the mouse. Holds the joint where it is now, so that nothing jumps.
+    public bool Press(float3 origin, float3 direction)
+    {
+        if (!scene.TryFindBoneOnRay(chain, origin, direction, 0.02f, out FoundBone found)) return false;
+        node = found.Node;
+        depth = found.Depth;
+        float3 joint = scene.GetOutputWorld(node).Position;
+        offset = joint - (origin + math.normalize(direction) * depth);
+        scene.Grab(chain, node, joint);
+        return true;
+    }
+
+    // Before the next Advance. The joint keeps its distance from the camera.
+    public void Drag(float3 origin, float3 direction)
+    {
+        if (node >= 0) scene.MoveGrab(chain, node, origin + math.normalize(direction) * depth + offset);
+    }
+
+    public void Release()
+    {
+        if (node >= 0) scene.Release(chain, node);
+        node = -1;
+    }
+}
+```
+
+- **ボーンを探す：** `TryFindBone` は点に最も近いボーンを、`TryFindBoneOnRay` はレイに沿って最初にあるボーンを見つけます。Reach は、ボーンの表面がどこまで離れていてもよいかを表します。`Node` はボーンの末端の関節、`Place` はボーン上で最も近い位置、`Depth` はその位置までのレイに沿った距離です。
+- **動かせない関節：** `CanBeMoved` は、関節より上に回転できるボーンがあるかどうかを示します。チェーンの最初の関節のように動かせない関節は、その場にとどまります。
+- **つかまれているもの：** `IsGrabbed` は、チェーンのいずれかの関節がつかまれているかどうかを示し、`TryGetGrab` は、関節をつかんでいる手の位置を示します。`ReleaseAll` は、チェーンのすべての関節を離します。`SimState` は、つかまれているものも保持します。
+- **速さ：** チェーンの `ChainMotion` にある `GrabFollow` で決まります。範囲は 0 から 1 までで、初期値は 0.5 です。1 では、ボーンは届く範囲で、どのステップでも手の位置にあります。0 では、Return と、Sway または Inertia だけがボーンをそこへ動かします。
+- **届かないとき：** ボーンは Stretch Limit の範囲まで伸び、できるだけ手に近い位置で止まります。自動的に離れることはありません。また、手に近づくためにコライダーを通り抜けることもありません。
+- **角度の制限**は、コライダーより優先されます。Hinge や Polar の制限が強いと、ボーンは、手に最も近いとは限らないポーズで止まることがあります。
+- **ポーズ：** `ReleaseAndPose` は手を離し、ルートから関節までのボーンは、最後に表示された形を保ちます。それ以降はその形を中心に揺れ、重力には引っ張られません。`IsPosed` は、チェーンにポーズがあるかどうかを示します。`TryGetPose` と `SetPose` は、関節ごとのポーズを、入力ポーズに対する回転として読み書きします。`ClearPose` を呼び出すと、ボーンは揺れながら元に戻ります。`SimState` は、ポーズも保持します。
+
+### 風、落ち着かせる処理、一時停止、乗り物
+
+- **風：** `SetWind` は、チェーンに `ChainWind` を設定します。これには、ワールドでの `Direction` と、[YASP Wind](wind.md) と同じ `Strength`、`Turbulence`、`GustSpeed` があります。もう一度設定するまで、そのまま有効です。各ボーンが受ける風の量は、`JointSettings` の `Wind` で決まります。設定しない限り 0 です。風をすべて受けるには、1 にしてください。
+- **落ち着かせる処理：** `Settle(chain, seconds)` は、次のフレームの始めに、チェーンをその場で指定した秒数だけ動かします。`Settle(seconds)` は、すべてのチェーンで同じことを行います。
+- **一時停止：** `SetChainPaused` は、もう一度設定するまで、次のフレームからチェーンを止めます。ボーンはその場にとどまります。
+- **乗り物：** `SetMovementBase` は、車やエレベーターのポーズを、ワールド空間でチェーンに設定します。毎フレーム、フレームの前に設定してください。乗り物が記述のノードの 1 つなら、そのノードを渡し、そうでなければ -1 を渡します。`ClearMovementBase` で解除します。
+
+### グローバルコライダー
+
+`GlobalColliders` は、ほかのキャラクターの手など、いくつものシミュレーションが共有するコライダーを保持します。それぞれの記述に入れる必要はありません。追加や削除をしても、何も作り直されません。
+
+```csharp
+using System;
+using System.Collections.Generic;
+using Unity.Mathematics;
+using YanK.Yasp.Core;
+
+public sealed class SharedHand : IDisposable
+{
+    private readonly GlobalColliders globals = new GlobalColliders();
+    private readonly List<SimScene> scenes = new List<SimScene>();
+    private readonly int hand;
+
+    public SharedHand()
+    {
+        hand = globals.Add(1);
+        globals.SetSettings(hand, new ColliderSettings { Kind = ColliderKind.Sphere, Radius = 0.05f, Rotation = quaternion.identity });
+    }
+
+    // Chains: how many chains the description of the scene has.
+    public void Use(SimScene scene, int chains)
+    {
+        scene.Block.Globals = globals;
+        for (int chain = 0; chain < chains; chain++) scene.Block.SetChainGlobals(chain, true);
+        scenes.Add(scene);
+    }
+
+    public void Advance(float3 handPosition, float deltaTime)
+    {
+        WorldPose pose = WorldPose.Identity;
+        pose.Position = handPosition;
+        globals.SetPose(hand, pose);
+        globals.Update();
+        foreach (SimScene scene in scenes) scene.Advance(deltaTime);
+    }
+
+    // The scenes stop using the colliders first.
+    public void Dispose()
+    {
+        foreach (SimScene scene in scenes) scene.Block.Globals = null;
+        globals.Dispose();
+    }
+}
+```
+
+- **毎フレーム：** 動いたものに `SetPose` を呼び出し、次に `Update` を 1 回呼び出してから、すべてのシミュレーションを実行します。どれかが実行されている間は、何も変更できません。
+- **ポーズ**は、ワールド空間で指定します。コライダーは、もう一度 `SetPose` が呼び出されるまで、その場にとどまります。`moves` は、`false` を渡さない限りオンです。オンの場合、コライダーは次のフレームの間にその位置へ動きます。オフの場合は、フレームが始まる時点でその位置にあります。新しいコライダーは、最初のポーズが設定されるまで何にも触れません。`Hide` の後は、またポーズが設定されるまで何にも触れません。
+- **順序：** `Add` には数値を渡します。数値の小さいものから先に押します。この数値は、いつ追加したかではなく、たとえば名前から求めるなどして、何のコライダーかを表すものにしてください。そうしないと、どのキャラクターが先に現れたかによって結果が変わります。
+- **インデックスと ID：** `Add` は、新しいコライダーのインデックスを返します。`RemoveAt` の後は、最後のコライダーが、削除されたもののインデックスに移ります。`IdAt` は、変わることも再利用されることもない ID を返します。
+- **チェーン**がこれらのコライダーに当たるのは、`scene.Block.Globals` を設定し、`SetChainGlobals` でオンにした後です。その前は当たりません。`SetChainGlobals` の最後の引数には、チェーンが除外するコライダーの ID を並べます。たとえば、自分のボーンにあるものや、もともと自分のリストに入っているものです。
+- **破棄：** 作成した側が、破棄も行います。1 つのシミュレーションに属するものではないので、`SimState` には含まれません。

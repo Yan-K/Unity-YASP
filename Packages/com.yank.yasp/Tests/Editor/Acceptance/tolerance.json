@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "categories": {
+    "rest": { "positionMax": 0.005, "rotationMax": 0.5 },
+    "decay": { "positionMax": 0.005, "rotationMax": 0.5, "positionP95": 0.03, "positionRms": 0.01, "period": 0.02, "decay": 0.05, "timeShift": 0.25 },
+    "swing": { "positionMax": 0.005, "rotationMax": 0.5, "positionP95": 0.03, "positionRms": 0.01, "period": 0.02, "decay": 0.05, "timeShift": 0.25 },
+    "chain": { "positionMax": 0.005, "rotationMax": 0.5, "positionP95": 0.03, "positionRms": 0.01, "period": 0.02, "decay": 0.05, "timeShift": 0.25 },
+    "stretch": { "positionMax": 0.005, "rotationMax": 0.5, "positionP95": 0.03, "positionRms": 0.01, "period": 0.02, "decay": 0.05, "timeShift": 0.25 },
+    "limit": { "positionMax": 0.005, "rotationMax": 0.5, "positionP95": 0.03, "positionRms": 0.01, "period": 0.02, "decay": 0.05, "timeShift": 0.25, "limitExcess": 0.5 },
+    "collide": { "positionMax": 0.005, "rotationMax": 0.5, "penetration": 0.01, "restPosition": 0.02 },
+    "time": { "positionMax": 0.005, "rotationMax": 0.5, "positionP95": 0.03, "positionRms": 0.01, "period": 0.02, "decay": 0.05, "timeShift": 0.25, "fpsDifference": 0.01 },
+    "event": { "positionMax": 0.005, "rotationMax": 0.5, "positionP95": 0.03, "positionRms": 0.01, "timeShift": 0.25 },
+    "constraint": { "positionMax": 0.0001, "rotationMax": 0.05 },
+    "mixed": { "positionMax": 0.005, "rotationMax": 0.5, "positionP95": 0.03, "positionRms": 0.01, "timeShift": 0.25 }
+  }
+}

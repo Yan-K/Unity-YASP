@@ -1,0 +1,50 @@
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  PACKAGE: com.yank.yasp
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Read the version
+        run: |
+          version=$(jq -er .version "Packages/$PACKAGE/package.json")
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Check that the version is new
+        run: |
+          tags=$(git ls-remote origin "refs/tags/$VERSION")
+          releases=$(gh release list --limit 1000 --json tagName --jq '.[].tagName')
+          if [ -n "$tags" ] || grep -qxF -- "$VERSION" <<< "$releases"; then
+            echo "::error::There is already a tag or release $VERSION. Raise the version in Packages/$PACKAGE/package.json."
+            exit 1
+          fi
+
+      - name: Build the files
+        run: |
+          git archive --format=zip --output="$PACKAGE-$VERSION.zip" "HEAD:Packages/$PACKAGE"
+          # Unity would compile the tests into every project, as it does for each package in Packages/.
+          python3 .github/unitypackage.py "Packages/$PACKAGE" "$PACKAGE-$VERSION.unitypackage" Tests
+
+      - name: Publish the release
+        run: |
+          gh release create "$VERSION" \
+            "$PACKAGE-$VERSION.zip" \
+            "$PACKAGE-$VERSION.unitypackage" \
+            "Packages/$PACKAGE/package.json" \
+            --target "$GITHUB_SHA" --title "$VERSION" --notes ""

@@ -1,0 +1,25 @@
+{
+    "name": "YanK.Yasp.Samples.Timeline",
+    "rootNamespace": "YanK.Yasp.TimelineSample",
+    "references": [
+        "YanK.Yasp",
+        "Unity.Timeline"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "YASP_TIMELINE"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.timeline",
+            "expression": "1.1.0",
+            "define": "YASP_TIMELINE"
+        }
+    ],
+    "noEngineReferences": false
+}

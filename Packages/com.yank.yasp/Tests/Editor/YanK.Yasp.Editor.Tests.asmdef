@@ -1,0 +1,30 @@
+{
+    "name": "YanK.Yasp.Editor.Tests",
+    "rootNamespace": "YanK.Yasp.Editor.Tests",
+    "references": [
+        "YanK.Yasp.Core",
+        "YanK.Yasp",
+        "YanK.Yasp.Editor",
+        "YanK.Yasp.Mouse",
+        "YanK.Yasp.Tests",
+        "Unity.Burst",
+        "Unity.Mathematics",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

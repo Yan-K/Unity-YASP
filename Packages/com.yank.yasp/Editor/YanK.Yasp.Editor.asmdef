@@ -1,0 +1,21 @@
+{
+    "name": "YanK.Yasp.Editor",
+    "rootNamespace": "YanK.Yasp.Editor",
+    "references": [
+        "YanK.Yasp.Core",
+        "YanK.Yasp",
+        "YanK.Yasp.Mouse",
+        "Unity.Mathematics"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -1,0 +1,206 @@
+{
+  "format": 1,
+  "differences": [
+    {
+      "reason": "Gravity Falloff goes by the pose of the last step, so a chain moves the same at every frame rate. The measured one goes by the pose that was shown last (forces.md, F4). Decided by the user on 2026-12-22.",
+      "cases": ["time-534"]
+    },
+    {
+      "reason": "A capsule pushes a bone away from where the two are closest to each other. The measured one looks for the point of the capsule that is closest to the end of the bone, so a bone that crosses it stays deeper inside (collision.md, C6). Decided by the user on 2026-12-19.",
+      "cases": [
+        "collide-037", "collide-038", "collide-039", "collide-057", "collide-058", "collide-060",
+        "collide-112", "collide-113", "collide-114", "collide-115", "collide-116", "collide-138",
+        "collide-142",
+        "collide-502", "collide-505", "collide-511", "collide-520", "collide-529", "collide-535",
+        "collide-538", "collide-544", "collide-545", "collide-548", "collide-549", "collide-551",
+        "collide-552", "collide-553", "collide-554"
+      ]
+    },
+    {
+      "reason": "Inside a collider that is thinner than the bone, the end of the bone rests in the middle. The measured one jumps from one side of the middle to the other in every step (collision.md, C8). Decided by the user on 2026-12-19.",
+      "cases": ["collide-131", "collide-134", "collide-564"]
+    },
+    {
+      "reason": "Changes of the colliders and of the settings that decide which bones a chain has count at once, also while it runs. The measured chain only reads them when it starts, and when the branch mode goes from average to first, the bones where it branches stay stuck until then (events.md, E6). Decided by the user on 2026-12-19.",
+      "cases": [
+        "event-069", "event-070", "event-087", "event-088", "event-089", "event-090", "event-091", "event-092",
+        "event-093", "event-094", "event-095", "event-096", "event-544", "event-545"
+      ]
+    },
+    {
+      "reason": "A single source counts like several ones: the target follows it all the way, whatever its weight is. The measured one is pulled toward the zero point of the world when the weight isn't 1 (constraints.md, C3b and C9). Decided by the user on 2026-12-19.",
+      "cases": [
+        "constraint-017", "constraint-025", "constraint-174", "constraint-335", "constraint-336", "constraint-341", "constraint-342", "constraint-343",
+        "constraint-344", "constraint-345", "constraint-346", "constraint-347", "constraint-348", "constraint-349", "constraint-351", "constraint-474",
+        "constraint-475", "constraint-476", "constraint-477", "constraint-478", "constraint-479", "constraint-504", "constraint-506", "constraint-512",
+        "constraint-522", "constraint-531", "constraint-536", "constraint-541", "constraint-554", "constraint-555", "constraint-564", "constraint-571",
+        "constraint-585", "constraint-588", "constraint-589", "constraint-590", "constraint-596", "constraint-601", "constraint-603", "constraint-607",
+        "constraint-613", "constraint-615", "constraint-624", "constraint-627", "constraint-632", "constraint-637", "constraint-643", "constraint-644",
+        "constraint-645", "constraint-648", "constraint-649", "constraint-650", "constraint-651", "constraint-682", "constraint-1004", "constraint-1005",
+        "constraint-1006", "constraint-1007", "constraint-1008", "constraint-1009", "constraint-1022", "constraint-1023", "constraint-1024", "constraint-1025",
+        "constraint-1026", "constraint-1058", "constraint-1059", "constraint-1060", "constraint-1061", "constraint-1062", "constraint-1099", "constraint-1100",
+        "constraint-1101", "constraint-1102", "constraint-1103", "constraint-1104", "constraint-1105", "constraint-1111", "constraint-1112", "constraint-1113",
+        "constraint-1114", "constraint-1115", "constraint-1116", "constraint-1117", "constraint-1118", "constraint-1119", "constraint-1314", "constraint-1316",
+        "constraint-709", "constraint-712"
+      ]
+    },
+    {
+      "reason": "A scale constraint with several sources doesn't jump when it calculates its offset on release. The measured one does (constraints.md, C17). Decided by the user on 2026-12-19.",
+      "cases": [
+        "constraint-407", "constraint-581", "constraint-1079", "constraint-1080", "constraint-1081", "constraint-1082", "constraint-1084",
+        "constraint-750"
+      ]
+    },
+    {
+      "reason": "A scale constraint with a single source whose weight isn't 1 doesn't jump either when it calculates its offset on release. The measured one does (constraints.md, C17). Decided by the user on 2026-12-19.",
+      "frames": {
+        "constraint-711": [[125, 165]], "constraint-1397": [[125, 165]], "constraint-1398": [[125, 165]], "constraint-1399": [[125, 165]],
+        "constraint-1400": [[125, 165]], "constraint-1401": [[125, 165]], "constraint-1403": [[125, 165]], "constraint-1404": [[125, 165]],
+        "constraint-1405": [[125, 165]], "constraint-1413": [[125, 165]], "constraint-1408": [[208, 270]], "constraint-761": [[299, 403]],
+        "constraint-762": [[230, 318]]
+      }
+    },
+    {
+      "reason": "A target that aims at something in its own place goes on looking in the last direction, or keeps its rest pose if there was none. The measured one loses its rotation (constraints.md, C24). Decided by the user on 2026-12-19.",
+      "cases": [
+        "constraint-685", "constraint-686"
+      ],
+      "frames": {
+        "constraint-419": [[120, 180]], "constraint-420": [[120, 179]], "constraint-424": [[120, 180]], "constraint-425": [[120, 179]],
+        "constraint-1136": [[145, 162]], "constraint-1137": [[145, 162]], "constraint-1388": [[246, 263]],
+        "constraint-1389": [[246, 263]], "constraint-1390": [[246, 263]], "constraint-1391": [[246, 263]],
+        "constraint-1392": [[246, 263]], "constraint-1393": [[246, 263]], "constraint-1394": [[246, 263]],
+        "constraint-1395": [[246, 263]], "constraint-1396": [[246, 263]],
+        "constraint-758": [[246, 263]], "constraint-759": [[246, 263]], "constraint-760": [[246, 263]]
+      }
+    },
+    {
+      "reason": "Opposite aim and up axes give the same rotation as equal ones. The measured one makes half a turn more (constraints.md, C24). Decided by the user on 2026-12-19.",
+      "cases": [
+        "constraint-430"
+      ]
+    },
+    {
+      "reason": "Under a parent with a scale of 0 on one axis, the other axes still go where they should. The measured one uses the position in the world as the local one (constraints.md, C26). Decided by the user on 2026-12-19.",
+      "cases": [
+        "constraint-449", "constraint-450", "constraint-699"
+      ]
+    },
+    {
+      "reason": "A constraint on a bone of a chain comes first, and the chain swings around the pose that it gives in the same frame. The measured one lets the constraint overwrite what the chain did (mixed.md, M3 and M6). Decided by the user on 2026-12-19.",
+      "cases": [
+        "mixed-010", "mixed-011", "mixed-012", "mixed-022", "mixed-023", "mixed-024", "mixed-063", "mixed-064",
+        "mixed-065", "mixed-066", "mixed-067", "mixed-068", "mixed-069", "mixed-070", "mixed-071", "mixed-072",
+        "mixed-073", "mixed-074", "mixed-075", "mixed-076", "mixed-077", "mixed-078", "mixed-099", "mixed-100",
+        "mixed-101", "mixed-102", "mixed-103", "mixed-104", "mixed-505", "mixed-511", "mixed-532", "mixed-533",
+        "mixed-534", "mixed-535", "mixed-536", "mixed-537"
+      ]
+    },
+    {
+      "reason": "What a constraint gives to a chain, or a chain to a constraint, is used in the same frame, as everything runs in the order in which it needs each other (plan.md). The measured one is a frame late (mixed.md, M4).",
+      "cases": [
+        "mixed-002", "mixed-004", "mixed-014", "mixed-016", "mixed-056", "mixed-059", "mixed-062", "mixed-503",
+        "mixed-506", "mixed-510", "mixed-528", "mixed-531"
+      ]
+    },
+    {
+      "reason": "Smoothing goes on from where the target was in the last frame, also when the target is animated. The measured one starts again from the animated pose in every frame, and hardly does anything (constraints.md, C15). Decided by the user on 2026-12-19.",
+      "cases": [
+        "constraint-1220", "constraint-1222", "constraint-1224", "constraint-727", "constraint-754"
+      ]
+    },
+    {
+      "reason": "A held target stays where it is. The measured one is smoothed then too, so it moves along with its parent (constraints.md, C16). Decided by the user on 2026-12-19.",
+      "cases": [
+        "constraint-1178", "constraint-1179", "constraint-1274", "constraint-1276", "constraint-1278",
+        "constraint-714", "constraint-722", "constraint-733", "constraint-748", "constraint-753", "constraint-755"
+      ]
+    },
+    {
+      "reason": "In local space, a target also stays where it was held when RebakeOnRelease calculates its offset. The measured one jumps (constraints.md, C17). Decided by the user on 2026-12-19. Those up to 494, 497 and 620 are also different because of the up node, like the next ones.",
+      "cases": [
+        "constraint-488", "constraint-489", "constraint-490", "constraint-492", "constraint-494", "constraint-495",
+        "constraint-496", "constraint-497", "constraint-1161", "constraint-1164", "constraint-620",
+        "constraint-719", "constraint-720"
+      ]
+    },
+    {
+      "reason": "In local space, the up node is brought into the space of the parent too. The measured one takes it as it is in the world (constraints.md, C10 and C12). Decided by the user on 2026-12-19.",
+      "cases": [
+        "constraint-493", "constraint-498", "constraint-1027", "constraint-1120", "constraint-1260", "constraint-572",
+        "constraint-584", "constraint-631", "constraint-713", "constraint-731"
+      ]
+    },
+    {
+      "reason": "A target with several constraints is held where it was in the last frame. The measured one jumps to where an earlier constraint wants it (constraints.md, C21). Decided by the user on 2026-12-19.",
+      "frames": {
+        "mixed-097": [[162, 209]]
+      }
+    }
+  ],
+  "undetermined": [
+    {
+      "reason": "The bone starts exactly opposite of the middle of its limit, and rounding decides which way it goes back. After that it's always the same (limits.md, A7).",
+      "lastFrame": 130,
+      "cases": ["limit-125"]
+    },
+    {
+      "reason": "Gravity pushes the bone along the axis of its limit and past 90 degrees. Rounding decides whether it stays in the middle or slowly slides to one side (limits.md, A5).",
+      "cases": ["limit-166", "limit-168"]
+    },
+    {
+      "reason": "Gravity and the rest direction cancel each other out, and rounding decides where the rest of them points (forces.md, F4).",
+      "cases": ["stretch-057"]
+    },
+    {
+      "reason": "The sources are straight above or below the target, and rounding decides which way it turns around that line. The simulation calls that the same line a bit earlier, so that it doesn't look random (constraints.md, C24). Checked for the validate cases among them: if it only did that for exactly the same line, they would all be as measured, but turned by 49 to 180 degrees in frames 144 to 168 when the target is 1e-7 m further away. As it is, only frame 168 is different.",
+      "frames": {
+        "constraint-322": [[180, 180]], "constraint-324": [[180, 180]], "constraint-421": [[180, 180]], "constraint-422": [[150, 150]],
+        "constraint-423": [[180, 180]], "constraint-426": [[180, 180]], "constraint-427": [[150, 150]], "constraint-428": [[180, 180]],
+        "constraint-1127": [[168, 168]], "constraint-1198": [[146, 169]], "constraint-1199": [[146, 169]],
+        "constraint-687": [[168, 168]], "constraint-688": [[168, 168]], "constraint-689": [[168, 168]], "constraint-690": [[168, 168]],
+        "constraint-692": [[168, 168]], "constraint-1215": [[137, 160]], "constraint-1372": [[252, 270]], "constraint-1373": [[252, 270]],
+        "constraint-1374": [[252, 270]], "constraint-1375": [[204, 270]], "constraint-1382": [[168, 168]],
+        "constraint-1383": [[144, 168]], "constraint-1384": [[168, 168]], "constraint-1386": [[140, 163]],
+        "constraint-1387": [[174, 174]], "constraint-1391": [[192, 209]], "constraint-1393": [[138, 155], [192, 209]]
+      }
+    }
+  ],
+  "seen": [
+    {
+      "reason": "They failed and showed gaps in the rules for constraints. More derive cases were recorded because of them, so they no longer check anything independently.",
+      "cases": [
+        "constraint-506", "constraint-515", "constraint-521", "constraint-527", "constraint-529", "constraint-532", "constraint-536",
+        "constraint-554", "constraint-558", "constraint-563", "constraint-574", "constraint-575", "constraint-581", "constraint-593",
+        "constraint-601", "constraint-605", "constraint-620", "constraint-629", "constraint-635", "constraint-641", "constraint-643",
+        "constraint-644", "constraint-688", "constraint-690", "constraint-692", "constraint-706"
+      ]
+    },
+    {
+      "reason": "They were kept for one last check of the finished rules, which ran on 2026-12-19. 48 passed, 21 are deliberate differences, and constraint-711 and event-548 showed gaps in the rules. Derive cases were recorded for those two, and the rules were corrected.",
+      "cases": [
+        "chain-597", "chain-598", "chain-599", "chain-600", "chain-601",
+        "limit-584", "limit-585",
+        "collide-564", "collide-565",
+        "event-544", "event-545", "event-546", "event-547", "event-548", "event-549", "event-550",
+        "constraint-709", "constraint-710", "constraint-711", "constraint-712", "constraint-713", "constraint-714", "constraint-715",
+        "constraint-716", "constraint-717", "constraint-718", "constraint-719", "constraint-720", "constraint-721", "constraint-722",
+        "constraint-723", "constraint-724", "constraint-725", "constraint-726", "constraint-727", "constraint-728", "constraint-729",
+        "constraint-730", "constraint-731", "constraint-732", "constraint-733", "constraint-734", "constraint-735", "constraint-736",
+        "constraint-737", "constraint-738", "constraint-739", "constraint-740", "constraint-741", "constraint-742", "constraint-743",
+        "constraint-744", "constraint-745", "constraint-746", "constraint-747", "constraint-748", "constraint-749", "constraint-750",
+        "constraint-751", "constraint-752", "constraint-753", "constraint-754", "constraint-755", "constraint-756", "constraint-757",
+        "constraint-758", "constraint-759", "constraint-760",
+        "mixed-538", "mixed-539", "mixed-540"
+      ]
+    },
+    {
+      "reason": "They were kept for another check after the rules had been corrected for the two gaps, which ran on 2026-12-19. event-551 and event-552 passed, constraint-761 and constraint-762 are deliberate differences.",
+      "cases": ["event-551", "event-552", "constraint-761", "constraint-762"]
+    }
+  ],
+  "reserved": [],
+  "released": [
+    "time-542", "rest-556", "decay-560", "swing-573", "chain-601", "limit-585", "stretch-536", "collide-565", "event-552", "constraint-762", "mixed-540"
+  ]
+}
