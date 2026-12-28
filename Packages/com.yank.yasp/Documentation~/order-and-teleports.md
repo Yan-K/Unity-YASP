@@ -69,7 +69,7 @@ The rest pose is the pose the bones have when the chain is switched on for the f
 
 A chain that is switched off while it is bent stays bent. When it or another chain with these bones is switched on after that, **the bones swing back from there to the same rest pose**. With **Reset On Disable**, they go back to it at once when the chain is switched off. To put them back at once without that, call `ResetMotion` after switching the chain on. See [Scripting](scripting.md#start-again-resetmotion).
 
-The same happens when the object of the component is switched off and on. A bone that something else has moved meanwhile rests where it was put. Without **Reset On Disable**, bones that only a YASP constraint has moved keep their rest pose instead, and so do bones below an Animator or Animation that were already moved in every frame before the chain was switched off.
+The same happens when the object of the component is switched off and on. A bone that something else has moved meanwhile rests where it was put. Without **Reset On Disable**, bones that only a YASP constraint has moved keep their rest pose instead, and so do bones below an Animator or Animation that were already moved in every frame before the chain was switched off. There is an exception when the object of an Animator is switched off and on: see [Known limits](known-limits.md).
 
 Root, Ignored, Exclude Other Chains, Tip Offset, Branch Mode and Colliders can change while the scene plays. That counts at once, and the rest pose stays the same. Bones that are still in the chain keep swinging, new ones start from where they are, and bones that are left out go back to their rest pose.
 
