@@ -339,7 +339,7 @@ namespace YanK.Yasp
             }
             foreach (SceneGroup group in _groups)
             {
-                if (!group.NeedsRebuild && group.Block != null) group.NeedsRebuild = group.Block.IsOutdated(group.IsIdle);
+                if (!group.NeedsRebuild && group.Block != null) group.NeedsRebuild = group.Block.IsOutdated();
                 found |= group.NeedsRebuild;
             }
             return found;

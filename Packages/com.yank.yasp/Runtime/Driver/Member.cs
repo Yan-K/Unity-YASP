@@ -39,9 +39,6 @@ namespace YanK.Yasp
 
         public Member(YaspComponent component) => Component = component;
 
-        // Nothing tells when an animation changes Active.
-        public bool IsRunning => Enabled && !(Component is YaspConstraint { Active: false });
-
         // Null while there is nothing it could control.
         public SceneRoot Home { get; private set; }
 

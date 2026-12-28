@@ -18,12 +18,12 @@
 - 每秒低於 10 幀時，骨頭會動得比較慢，除非調高 **Max Steps Per Frame**。見[專案設定](project-settings.md)。
 - [相連的角色](order-and-teleports.md#相連的角色)相隔好幾公里時，遠的那些角色的骨頭可能會抖動。
 - Animator 所在的物件停用再啟用時，Unity 會把骨頭停住的姿勢當成它的預設值。打開 **Bones Are Animated** 時，在有 Write Defaults、但沒有這些骨頭曲線的狀態裡，骨頭會繞著那個姿勢晃；沒有 Write Defaults 時，會持續到第一個有曲線的狀態。請打開 **Reset On Disable**，或只停用再啟用 YASP Chain。
+- **Root** 或 **Constrained Object** 指定的物件，或鏈中間的骨頭換了父物件時，最多大約半秒後才會生效。元件所在的物件自己換父物件時，會馬上生效。生效前，鏈會照舊移動它的骨頭，所以把骨頭搬到同一個角色的別處時，擺好的位置可能會被蓋掉。要保留位置，請先把骨頭加進 **Ignored**。第一根骨頭則是把鏈直接加在它上面，不要用 Root 指定。
 
 全域 collider：
 
 - 由鏈或別的角色移動的會慢一幀。手以 5 m/s 移動時，在每秒 60 幀下大約落後 8 cm。見[全域 collider](colliders.md#全域-collider)。
 - 鏈的第一幀，它骨頭上的全域 collider 還碰不到任何東西。
-- **Root** 指定的物件換了父物件時，最多大約半秒後才會生效。元件所在的物件自己換父物件時，會馬上生效。
 
 抓取：
 

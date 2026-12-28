@@ -170,13 +170,8 @@ namespace YanK.Yasp
             _colliderSettings = new LastWritten<ColliderSettings>[description.Colliders.Count];
             for (int i = 0; i < description.Colliders.Count; i++) _colliderPlaces.Add(description.Colliders[i], i);
 
-            for (int i = 0; i < description.Nodes.Count; i++)
-            {
-                Transform obj = description.Nodes[i];
-                if (obj == null) continue;
-                if (description.Simulation.Nodes[i].WorldInput) _watch.Add(obj, false);
-                else _watch.AddBone(obj);
-            }
+            foreach (Transform obj in description.Nodes)
+                if (obj != null) _watch.Add(obj, false);
 
             // A chain without any bone to move is left out, but it can get one anywhere below its root.
             foreach (SceneRoot root in roots)
@@ -215,9 +210,8 @@ namespace YanK.Yasp
         // The same winds, for whoever has more than one block and reads them once in a frame for all of them. Null: this one does it.
         public SceneWinds SharedWinds { get; set; }
 
-        // Also finds objects that were destroyed. Comes before anything else in a frame. Idle: none of its components is switched on, so
-        // changes that only matter to those can wait.
-        public bool IsOutdated(bool isIdle = false) => _watch.FindsChange(isIdle && !_ranLastFrame);
+        // Also finds objects that were destroyed. Comes before anything else in a frame.
+        public bool IsOutdated() => _watch.FindsChange();
 
         // Another block that this one carries on from.
         private struct Past

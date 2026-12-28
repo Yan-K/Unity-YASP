@@ -47,17 +47,5 @@ namespace YanK.Yasp
         public LiveBlock Block;
 
         public SceneGroup(params SceneRoot[] roots) => Roots.AddRange(roots);
-
-        // Whether nothing is switched on. A chain that is on but has no bones to move doesn't count as nothing, as it can get some.
-        public bool IsIdle
-        {
-            get
-            {
-                foreach (SceneRoot root in Roots)
-                    foreach (Member member in root.Members)
-                        if (member.IsRunning) return false;
-                return true;
-            }
-        }
     }
 }
