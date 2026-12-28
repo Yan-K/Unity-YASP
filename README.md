@@ -90,6 +90,6 @@ There is also a sample with all of this: select YASP in the Package Manager and 
 
 ## Documentation
 
-Every setting, grabbing, wind, the order in a frame, teleports, known limits and scripting: [documentation](Packages/com.yank.yasp/Documentation~/index.md).
+The [documentation](Packages/com.yank.yasp/Documentation~/index.md) covers settings, grabbing, wind, update order, teleports, known limits and scripting. The [performance comparison](Packages/com.yank.yasp/Documentation~/performance.md) shows frame times for bone physics and Parent constraints.
 
 [MIT](LICENSE) © [Yan-K](https://Yan-K.tv/)

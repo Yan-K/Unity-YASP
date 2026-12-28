@@ -17,4 +17,5 @@ Bone physics and constraints for Unity 2022.3 and newer.
 - [Documentation](https://github.com/Yan-K/Unity-YASP/blob/main/Packages/com.yank.yasp/Documentation~/index.md)
 - [文件（繁體中文）](https://github.com/Yan-K/Unity-YASP/blob/main/Packages/com.yank.yasp/Documentation~/zh-TW/index.md)
 - [ドキュメント（日本語）](https://github.com/Yan-K/Unity-YASP/blob/main/Packages/com.yank.yasp/Documentation~/ja/index.md)
+- [Performance comparison](https://github.com/Yan-K/Unity-YASP/blob/main/Packages/com.yank.yasp/Documentation~/performance.md)
 - [License](LICENSE.md)

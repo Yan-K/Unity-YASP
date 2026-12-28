@@ -90,6 +90,6 @@ https://github.com/Yan-K/Unity-YASP.git?path=/Packages/com.yank.yasp
 
 ## ドキュメント
 
-すべての設定、つかむ操作、風、1 フレームの中の順序、テレポート、既知の制限、スクリプト：[ドキュメント](Packages/com.yank.yasp/Documentation~/ja/index.md)。
+[ドキュメント](Packages/com.yank.yasp/Documentation~/ja/index.md)では、各設定、つかむ操作、風、フレーム内の実行順序、テレポート、既知の制限、スクリプトを解説しています。ボーン物理と Parent コンストレイントのフレーム時間は[パフォーマンス比較](Packages/com.yank.yasp/Documentation~/ja/performance.md)をご覧ください。
 
 [MIT](LICENSE) © [Yan-K](https://Yan-K.tv/)

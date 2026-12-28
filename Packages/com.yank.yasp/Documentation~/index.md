@@ -18,6 +18,7 @@ How to install it and set up a first tail is in the README of the repo.
 | [Preview and Scene view](preview.md) | Motion without Play Mode, also with test motions in YASP Manager, handles, hints |
 | [Project settings](project-settings.md) | When the simulation runs, and its clock |
 | [Order and teleports](order-and-teleports.md) | What runs after what, sudden movement, switching off and on, settling, riding in a car, pausing |
+| [Performance](performance.md) | Frame times for bone physics and Parent constraints as the number of characters grows |
 | [Known limits](known-limits.md) | What is missing, and what can go wrong |
 | [Scripting](scripting.md) | Methods and events with examples, also for multiplayer |
 

@@ -18,6 +18,7 @@ Unity 的骨骼物理和 constraint，支援 Unity 2022.3 以上。
 | [預覽和 Scene view](preview.md) | 不進 Play Mode 也能動，也能在 YASP Manager 用測試動作、把手、提示 |
 | [專案設定](project-settings.md) | 模擬在什麼時候跑、用哪一種時間 |
 | [順序和瞬移](order-and-teleports.md) | 誰先誰後、突然的移動、關掉再打開、先跑幾秒、搭車、暫停 |
+| [效能比較](performance.md) | 角色數量增加時，骨骼物理和 Parent constraint 的每幀耗時 |
 | [已知的限制](known-limits.md) | 還沒有的功能，和可能出問題的地方 |
 | [腳本](scripting.md) | 方法和事件，附範例，也有多人連線用的 |
 

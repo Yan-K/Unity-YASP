@@ -90,6 +90,6 @@ https://github.com/Yan-K/Unity-YASP.git?path=/Packages/com.yank.yasp
 
 ## 文件
 
-所有設定、抓取、風、一幀之內的順序、瞬移、已知的限制和腳本：[文件](Packages/com.yank.yasp/Documentation~/zh-TW/index.md)。
+[文件](Packages/com.yank.yasp/Documentation~/zh-TW/index.md)說明所有設定、抓取、風、一幀之內的順序、瞬移、已知的限制和腳本。骨骼物理和 Parent constraint 的每幀耗時見[效能比較](Packages/com.yank.yasp/Documentation~/zh-TW/performance.md)。
 
 [MIT](LICENSE) © [Yan-K](https://Yan-K.tv/)
