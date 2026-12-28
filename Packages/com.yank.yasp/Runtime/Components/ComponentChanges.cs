@@ -18,6 +18,9 @@ namespace YanK.Yasp
         Reset = 4,
 
         // The way it moved since the last frame doesn't count as motion.
-        Teleport = 8
+        Teleport = 8,
+
+        // YaspChain.TakeSettle has something new.
+        Settle = 16
     }
 }

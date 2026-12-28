@@ -476,6 +476,7 @@ namespace YanK.Yasp
         {
             if (!(seconds >= 0f && seconds < float.PositiveInfinity)) throw new ArgumentOutOfRangeException(nameof(seconds));
             _settle = Mathf.Max(_settle, seconds);
+            Request(ComponentChanges.Settle);
         }
 
         /// <summary>

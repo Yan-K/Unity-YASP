@@ -37,6 +37,12 @@ namespace YanK.Yasp
             // As told to Sim.
             public bool Paused;
 
+            // Whether the last PrepareChain has found nothing that can change by itself, apart from the wind and what Pauses asks for. See
+            // IsSteady. Pauses and TeleportSpeed are from then. No speed counts as infinity.
+            public bool WasSteady;
+            public bool Pauses;
+            public float TeleportSpeed;
+
             // The one of the component in the last frame, null if none. BaseNode is its node in Sim, or -1.
             public Transform Base;
             public int BaseNode;
@@ -839,6 +845,14 @@ namespace YanK.Yasp
         private bool PrepareChain(int index, ref bool jumps, ref float teleportSpeed)
         {
             ref Chain chain = ref _chains[index];
+            if (IsSteady(chain))
+            {
+                teleportSpeed = Mathf.Min(teleportSpeed, chain.TeleportSpeed);
+                BlowWind(index, ref chain);
+                Pause(index, ref chain);
+                return true;
+            }
+            chain.WasSteady = false;
             bool active = chain.Member.Enabled;
             bool switched = active != chain.Active;
             bool isBrought = chain.Member.SwitchedOn || (chain.Member.Changes & (ComponentChanges.Reset | ComponentChanges.Teleport)) != 0;
@@ -882,15 +896,15 @@ namespace YanK.Yasp
                 chain.DetectsTeleports = !chain.DetectsTeleports;
                 Sim.SetChainIgnoresJumps(index, chain.DetectsTeleports);
             }
-            if (chain.DetectsTeleports) teleportSpeed = Mathf.Min(teleportSpeed, chain.Component.TeleportSpeed);
+            chain.TeleportSpeed = chain.DetectsTeleports ? chain.Component.TeleportSpeed : float.PositiveInfinity;
+            teleportSpeed = Mathf.Min(teleportSpeed, chain.TeleportSpeed);
             BlowWind(index, ref chain);
             Ride(index, ref chain, isBrought);
-            bool paused = chain.Component.PauseWhenInvisible && _sights[chain.Top].IsHidden;
-            if (paused != chain.Paused)
-            {
-                chain.Paused = paused;
-                Sim.SetChainPaused(index, paused);
-            }
+            chain.Pauses = chain.Component.PauseWhenInvisible;
+            Pause(index, ref chain);
+
+            // A base moves in every frame. One that has NaN in its pose can come back, and so can a destroyed one, with an undo.
+            chain.WasSteady = chain.Component.MovementBase == null && !Compat.IsMissing(chain.Component.MovementBase);
 
             // Changes from while it was off haven't been looked at.
             ComponentChanges changes = chain.Member.Changes;
@@ -906,6 +920,19 @@ namespace YanK.Yasp
             else if (teleport) Sim.BringChain(index);
             jumps |= reset || teleport;
             return true;
+        }
+
+        // Whether nothing has happened to the chain since a PrepareChain that found it steady. Whatever that reads from the component can't be
+        // animated, so a change always comes with ComponentChanges.
+        private static bool IsSteady(in Chain chain) =>
+            chain.WasSteady && chain.Member.Enabled && !chain.Member.SwitchedOn && chain.Member.Changes == ComponentChanges.None;
+
+        private void Pause(int index, ref Chain chain)
+        {
+            bool paused = chain.Pauses && _sights[chain.Top].IsHidden;
+            if (paused == chain.Paused) return;
+            chain.Paused = paused;
+            Sim.SetChainPaused(index, paused);
         }
 
         // The chain starts from where its bones are, which is what it has written there, see KeepRestPose. The ends of last bones have no object.
@@ -1012,8 +1039,12 @@ namespace YanK.Yasp
 
         private bool IsAsked(int top)
         {
-            foreach (Chain chain in _chains)
-                if (chain.Top == top && chain.Member.Enabled && chain.Component.PauseWhenInvisible) return true;
+            for (int i = 0; i < _chains.Length; i++)
+            {
+                ref readonly Chain chain = ref _chains[i];
+                if (chain.Top != top || !chain.Member.Enabled) continue;
+                if (IsSteady(chain) ? chain.Pauses : chain.Component.PauseWhenInvisible) return true;
+            }
             return false;
         }
 
