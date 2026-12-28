@@ -317,7 +317,7 @@ public class PullWithPointer : MonoBehaviour
 - **現在，或上一次模擬：** 鏈的 `IsGrabbed` 和 `IsPosed` 是現在的狀態，呼叫完馬上就會變。`Outputs.IsGrabbed` 和 `Outputs.IsPosed` 是上一次模擬的結果，和 YASP Animator Output 一樣。
 - **事件**在模擬之後送出：`Grabbed` 和 `Released` 帶著 `ChainGrab`，`Posed` 和 `PoseCleared` 帶著鏈。手自己放開時也會送 `Released`。
 - **姿勢：** `CapturePose` 把姿勢變成單純的數字，可以存起來或傳出去。`ApplyPose` 換成另一個姿勢，骨頭會自己過去。空的姿勢等於 `ClearPose`。這些都需要 **Can Be Posed**。每個 `BonePose` 用骨頭在 `GetBones` 清單裡的位置代表它，root 在最前面；只要鏈的骨頭一樣，在哪裡順序都一樣。
-- 鏈不能被抓、被停用、第一次模擬之前，以及不在 Play Mode 時，抓取會傳回 null 或 false。
+- 鏈不能被抓、被停用，以及不在 Play Mode 時，抓取會傳回 null 或 false。鏈一啟用，`YaspChain.Grab` 就可以用。`YaspSimulation.TryGrab` 只找得到上一次模擬有在跑的鏈：第一次模擬之前會傳回 false，剛重新啟用的鏈也還找不到。
 
 這個範例記住手最後留給頭髮的形狀，之後再還原：
 

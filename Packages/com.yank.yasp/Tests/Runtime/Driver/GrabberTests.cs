@@ -79,6 +79,84 @@ namespace YanK.Yasp.Tests.Driver
             Assert.IsNotNull(hand.Held);
         }
 
+        // The chain hasn't run yet then, so the hand looks once more a frame later. Without Reset On Disable, the bones already swing back.
+        [Test]
+        public void AChainCanBeSwitchedOnInTheSameFrame([Values] bool resets)
+        {
+            Character character = Grabbable();
+            character.Chain.ResetOnDisable = resets;
+            character.Chain.ReturnStrength = 0.05f;
+            character.Chain.Grab(character.Hair[2], kAside);
+            Simulate(60);
+            int grabs = 0, releases = 0;
+            character.Chain.enabled = false;
+            Simulate(3);
+            character.Chain.Grabbed += _ => grabs++;
+            character.Chain.Released += _ => releases++;
+            Vector3 stopped = character.Hair[2].position;
+            Assert.Less(Vector3.Distance(resets ? new Vector3(0f, 4.5f, 0f) : kAside, stopped), 0.02f);
+
+            YaspGrabber hand = NewHand(stopped);
+            character.Chain.enabled = true;
+            hand.Grab();
+            Simulate(2);
+            Assert.IsNotNull(hand.Held);
+            Assert.AreSame(character.Hair[2], hand.Held.Bone);
+            hand.transform.position += new Vector3(-0.8f, 3.8f, 0f) - hand.Held.Position;
+            Simulate(60);
+            Assert.Less(Vector3.Distance(new Vector3(-0.8f, 3.8f, 0f), character.Hair[2].position), 0.01f);
+            Assert.AreEqual(1, grabs);
+            Assert.AreEqual(0, releases);
+
+            hand.Release();
+            Simulate(600);
+            Assert.AreEqual(1, releases);
+            Assert.IsFalse(character.Chain.IsGrabbed);
+            AssertSame(new Vector3(0f, 4.5f, 0f), character.Hair[2].position);
+        }
+
+        // For example a leash with its handle.
+        [Test]
+        public void AHandCanBeSwitchedOnTogetherWithItsChain()
+        {
+            Character character = NewCharacter();
+            Transform leash = New("Leash", character.Body);
+            leash.localPosition = new Vector3(3f, 0f, 0f);
+            leash.gameObject.SetActive(false);
+            Transform[] rope = NewLine(leash, "Rope 1", "Rope 2");
+            rope[0].gameObject.AddComponent<YaspChain>().CanBeGrabbed = true;
+            YaspGrabber hand = NewHand(rope[1].position);
+            hand.transform.SetParent(leash, true);
+            hand.Grab();
+            Simulate(1);
+            for (int i = 0; i < 2; i++)
+            {
+                leash.gameObject.SetActive(true);
+                Simulate(2);
+                Assert.IsNotNull(hand.Held, $"Time {i}");
+                Assert.AreSame(rope[1], hand.Held.Bone);
+                leash.gameObject.SetActive(false);
+                Assert.IsNull(hand.Held);
+                Simulate(1);
+            }
+        }
+
+        [Test]
+        public void ItOnlyLooksOnceMoreForAChainThatWasSwitchedOn()
+        {
+            Character character = Grabbable();
+            Simulate(1);
+            character.Chain.enabled = false;
+            Simulate(1);
+            YaspGrabber hand = NewHand(new Vector3(0.3f, 4.45f, 0f));
+            character.Chain.enabled = true;
+            hand.Grab();
+            Simulate(2);
+            hand.transform.position = kNearTop;
+            Simulate(2);
+            Assert.IsNull(hand.Held);
+        }
+
         [Test]
         public void ChainsThatCantBeGrabbedAreLeftOut()
         {

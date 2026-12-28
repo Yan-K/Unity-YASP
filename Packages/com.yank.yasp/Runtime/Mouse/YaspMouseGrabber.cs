@@ -66,7 +66,14 @@ namespace YanK.Yasp
 
         void IHand.Prepare(Hands hands)
         {
-            if (_camera == null || !ReadMouse(out Vector2 position, out bool left, out bool right)) return;
+            if (_camera == null) return;
+            if (!ReadMouse(out Vector2 position, out bool left, out bool right))
+            {
+                // It can be unplugged while it drags a bone.
+                _drag.End(false);
+                _clicks.Forget();
+                return;
+            }
             Ray ray = _camera.ScreenPointToRay(position);
             switch (_clicks.Next(left, right, Held != null, position, UiCheck))
             {

@@ -94,7 +94,10 @@ namespace YanK.Yasp
             for (int i = _grabs.Count - 1; i >= 0; i--)
             {
                 ChainGrab grab = _grabs[i];
-                if (!CanHold(grab)) End(grab, false);
+                // One that was off from the start can be held: see TryFind.
+                bool wasActive = grab.WasActive;
+                grab.WasActive = IsActive(grab.Bone);
+                if (!CanHold(grab) || (wasActive && !grab.WasActive)) End(grab, false);
                 else if (!grab.Block.Sim.MoveGrab(grab.ChainIndex, grab.Node, grab.Position)) grab.Block.Sim.Grab(grab.ChainIndex, grab.Node, grab.Position);
             }
             if (_poses.Count == 0) return;
@@ -123,19 +126,22 @@ namespace YanK.Yasp
             _sending.Clear();
         }
 
-        // Nothing is held or posed any more, and nobody hears about it. The hands stay.
-        public void Clear()
+        // Whether SendEvents has anything to send.
+        public bool HasEvents => _events.Count > 0;
+
+        // Nothing is held or posed any more, and nobody hears about it. The hands stay. Keeps events: what has happened before is still sent.
+        public void Clear(bool keepsEvents = false)
         {
             foreach (ChainGrab grab in _grabs) grab.IsHeld = false;
             _grabs.Clear();
             _poses.Clear();
-            _events.Clear();
+            if (!keepsEvents) _events.Clear();
         }
 
         // Only another hand can take the same joint: the last one holds it. Null if the chain doesn't have the bone.
         public ChainGrab Grab(YaspChain chain, Transform bone, bool atTip, Vector3 position)
         {
-            var grab = new ChainGrab(this, chain, bone, atTip, position);
+            var grab = new ChainGrab(this, chain, bone, atTip, position) { WasActive = IsActive(bone) };
             if (Find(grab) && grab.Node < 0) return null;
             _grabs.Add(grab);
             for (int i = _grabs.Count - 2; i >= 0; i--)
@@ -147,6 +153,7 @@ namespace YanK.Yasp
 
         // The closest bone of a chain that can be grabbed, as it was shown last: see SimBlock.TryFindBone. Direction zero: around a point.
         // Reach: how far its surface can be from there, and how much further for each meter along the ray. Hand: chains that move it are left out.
+        // Bones whose object is switched off count too.
         public bool TryFind(Vector3 origin, Vector3 direction, float reach, float reachPerMeter, Transform hand, out Found found)
         {
             found = default;
@@ -157,8 +164,7 @@ namespace YanK.Yasp
             {
                 for (int i = 0; i < block.ChainCount; i++)
                 {
-                    YaspChain chain = block.ChainAt(i);
-                    if (!block.IsRunning(i) || !CanBeGrabbed(chain) || (hand != null && chain.Subject != null && hand.IsChildOf(chain.Subject))) continue;
+                    if (!block.IsRunning(i) || !CanBeGrabbedBy(hand, block.ChainAt(i))) continue;
                     FoundBone bone;
                     bool hit = direction == Vector3.zero
                         ? block.Sim.TryFindBone(i, origin, float.PositiveInfinity, out bone)
@@ -180,6 +186,18 @@ namespace YanK.Yasp
             _listBlocks(_blocks);
             foreach (LiveBlock block in _blocks)
                 for (int i = 0; i < block.ChainCount && !any; i++) any = block.IsRunning(i) && CanBeGrabbed(block.ChainAt(i));
+            _blocks.Clear();
+            return any;
+        }
+
+        // Whether TryFind leaves out a chain only because it was switched on after the last frame. It can find that after the next one.
+        public bool HasStarting(Transform hand)
+        {
+            bool any = false;
+            _blocks.Clear();
+            _listBlocks(_blocks);
+            foreach (LiveBlock block in _blocks)
+                for (int i = 0; i < block.ChainCount && !any; i++) any = block.IsStarting(i) && CanBeGrabbedBy(hand, block.ChainAt(i));
             _blocks.Clear();
             return any;
         }
@@ -226,8 +244,17 @@ namespace YanK.Yasp
                 if (ReferenceEquals(grab.Chain, chain)) grabs.Add(grab);
         }
 
-        public bool IsPosed(YaspChain chain) =>
-            _poses.TryGetValue(chain, out Pose pose) && (pose.Bones.Count > 0 || (pose.Waiting != null && pose.Waiting.Bones.Count > 0));
+        // Bones that the chain has lost don't count, but they are kept in case that they come back.
+        public bool IsPosed(YaspChain chain)
+        {
+            if (!_poses.TryGetValue(chain, out Pose pose)) return false;
+            if (pose.Waiting != null) return pose.Waiting.Bones.Count > 0;
+            LiveBlock block = _findBlock(chain);
+            int index = block != null ? block.IndexOf(chain) : -1;
+            if (index < 0) return false;
+            // A new block gets the pose in the next Prepare.
+            return block == pose.Block ? block.Sim.IsPosed(index) : pose.Bones.Count > 0;
+        }
 
         public ChainPose CapturePose(YaspChain chain)
         {
@@ -312,7 +339,8 @@ namespace YanK.Yasp
             if (pose && grab.Chain != null && grab.Chain.CanBePosed && sim.ReleaseAndPose(grab.ChainIndex, grab.Node))
             {
                 Copy(grab.Chain, grab.Block, grab.ChainIndex);
-                Queue(GrabEvent.Posed, grab.Chain, null);
+                // Nothing is above the root that could keep its shape.
+                if (IsPosed(grab.Chain)) Queue(GrabEvent.Posed, grab.Chain, null);
             }
             // Another hand that took the joint over holds it from where it is.
             else if (!IsHeldByAnother(grab)) sim.Release(grab.ChainIndex, grab.Node);
@@ -326,6 +354,12 @@ namespace YanK.Yasp
         }
 
         private bool CanBeGrabbed(YaspChain chain) => chain != null && chain.IsRunning && (chain.CanBeGrabbed || TakesAll) && !chain.IsFromNewerVersion;
+
+        // Hand: null if it isn't an object. One that the chain moves would follow itself.
+        private bool CanBeGrabbedBy(Transform hand, YaspChain chain) =>
+            CanBeGrabbed(chain) && !(hand != null && chain.Subject != null && hand.IsChildOf(chain.Subject));
+
+        private static bool IsActive(Transform bone) => bone != null && bone.gameObject.activeInHierarchy;
 
         private bool CanHold(ChainGrab grab) => CanBeGrabbed(grab.Chain) && grab.Bone != null && Find(grab) && grab.Node >= 0;
 

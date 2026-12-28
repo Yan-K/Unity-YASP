@@ -464,6 +464,9 @@ namespace YanK.Yasp
         // Whether the chain was switched on in the last frame.
         public bool IsRunning(int chain) => _chains[chain].Active;
 
+        // Whether it has been switched on since then. Until the next Prepare, its bones can still be where the character was before.
+        public bool IsStarting(int chain) => _chains[chain].Member.Enabled && !_chains[chain].Active;
+
         // -1 if it isn't in here.
         public int IndexOf(YaspChain component)
         {

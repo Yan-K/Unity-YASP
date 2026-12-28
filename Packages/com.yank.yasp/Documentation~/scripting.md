@@ -317,7 +317,7 @@ public class PullWithPointer : MonoBehaviour
 - **Now, or in the last simulation:** `IsGrabbed` and `IsPosed` of a chain say what is true now, right after a call. `Outputs.IsGrabbed` and `Outputs.IsPosed` say what the last simulation did, like YASP Animator Output.
 - **Events** of the chain come after the simulation: `Grabbed` and `Released` with the `ChainGrab`, `Posed` and `PoseCleared` with the chain. `Released` also comes when a hand lets go by itself.
 - **Poses:** `CapturePose` returns the pose as plain numbers, to keep it or to send it. `ApplyPose` replaces it, and the bones go there by themselves. An empty pose is the same as `ClearPose`. They need **Can Be Posed**. Each `BonePose` names its bone by its place in the list of `GetBones`, root first, which is the same wherever a chain has the same bones.
-- Grabbing returns null or false while the chain can't be grabbed, while it is switched off, before the first simulation and outside of Play Mode.
+- Grabbing returns null or false while the chain can't be grabbed, while it is switched off and outside of Play Mode. `YaspChain.Grab` works as soon as the chain is switched on. `YaspSimulation.TryGrab` only finds chains that ran in the last simulation: it returns false before the first one, and leaves out a chain that has just been switched on again.
 
 This example keeps the last shape that a hand left the hair in, and gives it back later:
 

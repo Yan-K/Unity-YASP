@@ -47,6 +47,9 @@ namespace YanK.Yasp
         internal int ChainIndex = -1;
         internal int Node = -1;
 
+        // Whether the bone was switched on when Hands last looked.
+        internal bool WasActive;
+
         /// <summary>Where the joint goes from the next simulation on, in world space. Nothing happens once it is let go.</summary>
         /// <exception cref="ArgumentException">The position has NaN or infinity.</exception>
         public void MoveTo(Vector3 position)

@@ -317,7 +317,7 @@ public class PullWithPointer : MonoBehaviour
 - **現在の状態と、前回のシミュレーションの結果：** チェーンの `IsGrabbed` と `IsPosed` は、現在の状態を示し、呼び出しの直後から正しい値になります。`Outputs.IsGrabbed` と `Outputs.IsPosed` は、YASP Animator Output と同じように、前回のシミュレーションの結果を示します。
 - チェーンの**イベント**は、シミュレーションの後に発生します。`Grabbed` と `Released` は `ChainGrab` を、`Posed` と `PoseCleared` はチェーンを渡します。`Released` は、手が自動的に離れたときにも発生します。
 - **ポーズ：** `CapturePose` は、保存や送信ができるように、ポーズを単純な数値で返します。`ApplyPose` はポーズを置き換え、ボーンは自動的にそのポーズへ動きます。空のポーズは `ClearPose` と同じです。これらには **Can Be Posed** が必要です。それぞれの `BonePose` は、`GetBones` のリストでの順番でボーンを表します。リストはルートが先頭で、チェーンのボーンが同じなら、どこでも同じ順番になります。
-- チェーンをつかめないとき、チェーンがオフのとき、最初のシミュレーションの前、Play Mode 以外では、つかむ操作は null または false を返します。
+- チェーンをつかめないとき、チェーンがオフのとき、Play Mode 以外では、つかむ操作は null または false を返します。`YaspChain.Grab` は、チェーンをオンにした直後から使えます。`YaspSimulation.TryGrab` が見つけるのは、前回のシミュレーションで動いていたチェーンだけです。最初のシミュレーションの前は false を返し、もう一度オンにしたばかりのチェーンは見つけません。
 
 次の例は、手が最後に残した髪の形を保存し、後でその形に戻します。
 

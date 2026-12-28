@@ -208,6 +208,53 @@ namespace YanK.Yasp.Tests.Driver
             Assert.AreEqual(0, CountInLoop());
         }
 
+        // The hand that held the last character lets go after the next simulation, and then nothing is left to do, unless that adds something.
+        [UnityTest]
+        public IEnumerator LeavesTheLoopAfterTheLastEvent([Values] bool addsAnother)
+        {
+            Character character = NewCharacter(), another = null;
+            character.Chain.CanBeGrabbed = true;
+            int released = 0;
+            character.Chain.Released += _ =>
+            {
+                released++;
+                if (addsAnother) another = NewCharacter("Another");
+            };
+            character.Chain.Grab(character.Hair[2], new Vector3(1f, 4f, 0f));
+            yield return null;
+            yield return null;
+            Object.DestroyImmediate(character.Body.gameObject);
+            Assert.AreEqual(0, released);
+            yield return null;
+            Assert.AreEqual(1, released);
+            Assert.AreEqual(addsAnother ? 1 : 0, CountInLoop());
+            yield return null;
+            Assert.AreEqual(1, released);
+            if (!addsAnother) yield break;
+            Assert.IsNotNull(Driver.FindBlock(another.Chain), "It is simulated.");
+            Object.DestroyImmediate(another.Body.gameObject);
+            yield return null;
+            Assert.AreEqual(0, CountInLoop());
+        }
+
+        // Also when Play Mode ends.
+        [UnityTest]
+        public IEnumerator EventsOfTheLastOneDontStayBehind()
+        {
+            Character character = NewCharacter();
+            character.Chain.CanBeGrabbed = true;
+            int released = 0;
+            character.Chain.Released += _ => released++;
+            character.Chain.Grab(character.Hair[2], new Vector3(1f, 4f, 0f));
+            yield return null;
+            yield return null;
+            Object.DestroyImmediate(character.Body.gameObject);
+            YaspSimulation.ReplaceDriver(null);
+            Assert.AreEqual(0, CountInLoop());
+            yield return null;
+            Assert.AreEqual(0, released);
+        }
+
         [UnityTest]
         public IEnumerator ManualOnlyRunsWhenItIsCalled()
         {

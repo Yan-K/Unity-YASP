@@ -493,6 +493,9 @@ namespace YanK.Yasp
                 throw new ArgumentException("The position has NaN or infinity.", nameof(position));
             Hands hands = Hands;
             if (hands == null || bone == null || !canBeGrabbed || !IsRunning || IsFromNewerVersion) return null;
+            // Nobody knows yet which bones the chain has before the first simulation, but all of them are below its root.
+            Transform first = Subject;
+            if (first == null || !bone.IsChildOf(first)) return null;
             return hands.Grab(this, bone, atTip, position);
         }
 

@@ -125,8 +125,14 @@ namespace YanK.Yasp.Tests.Driver
         public void ItCanBeAnyBoneOfTheChainOnly()
         {
             Character character = Grabbable();
+            int events = 0;
+            character.Chain.Grabbed += _ => events++;
+            character.Chain.Released += _ => events++;
+            Assert.IsNull(character.Chain.Grab(character.Head, kAside), "Before the first simulation.");
             YaspSimulation.Simulate(kStep);
             Assert.IsNull(character.Chain.Grab(character.Head, kAside));
+            YaspSimulation.Simulate(kStep);
+            Assert.AreEqual(0, events);
             Assert.Throws<System.ArgumentNullException>(() => character.Chain.Grab(null, kAside));
             Assert.Throws<System.ArgumentException>(() => character.Chain.Grab(character.Hair[2], new Vector3(float.NaN, 0f, 0f)));
             Assert.Throws<System.ArgumentOutOfRangeException>(() => YaspSimulation.TryGrab(kTop, -1f, out _));
@@ -314,6 +320,41 @@ namespace YanK.Yasp.Tests.Driver
         }
 
         [Test]
+        public void SwitchingTheBoneOffLetsGo([Values(0, 10)] int framesBefore, [Values(1, 2)] int bone)
+        {
+            Character character = Grabbable();
+            var released = new List<ChainGrab>();
+            character.Chain.Released += released.Add;
+            ChainGrab grab = character.Chain.Grab(character.Hair[2], kAside);
+            Simulate(framesBefore);
+            character.Hair[bone].gameObject.SetActive(false);
+            Simulate(1);
+            Assert.IsFalse(grab.IsHeld);
+            Assert.IsFalse(character.Chain.IsGrabbed);
+            Simulate(1);
+            CollectionAssert.AreEqual(new[] { grab }, released);
+        }
+
+        // Things that are switched off hang below many bones, and can be the closest ones.
+        [Test]
+        public void ABoneThatIsOffAlreadyCanBeHeld()
+        {
+            Character character = Grabbable();
+            character.Hair[2].gameObject.SetActive(false);
+            Simulate(1);
+            Assert.IsTrue(YaspSimulation.TryGrab(kTop, 0.1f, out ChainGrab grab));
+            Assert.AreSame(character.Hair[2], grab.Bone);
+            Simulate(10);
+            Assert.IsTrue(grab.IsHeld);
+            character.Hair[2].gameObject.SetActive(true);
+            Simulate(10);
+            Assert.IsTrue(grab.IsHeld);
+            character.Hair[2].gameObject.SetActive(false);
+            Simulate(1);
+            Assert.IsFalse(grab.IsHeld);
+        }
+
+        [Test]
         public void SwitchingCanBeGrabbedOffLetsGo()
         {
             Character character = Grabbable();
@@ -379,6 +420,115 @@ namespace YanK.Yasp.Tests.Driver
             CollectionAssert.AreEqual(new[] { grab }, released);
             Assert.IsTrue(stays.IsHeld);
             if (what == "Bone") Assert.IsFalse(Sim(character.Chain).IsGrabbed(ChainIndex(character.Chain)));
+        }
+
+        // Nothing is left to simulate then, but scripts still wait for the hand to let go.
+        [Test]
+        public void DeletingTheLastOneLetsGo([Values("Chain", "Character")] string what, [Values(0, 10)] int framesBefore)
+        {
+            Character character = Grabbable();
+            var log = new List<string>();
+            character.Chain.Grabbed += _ => log.Add("grabbed");
+            character.Chain.Released += _ => log.Add("released");
+            ChainGrab grab = character.Chain.Grab(character.Hair[2], kAside);
+            Simulate(framesBefore);
+            Object.DestroyImmediate(what == "Chain" ? character.Chain : (Object)character.Body.gameObject);
+            Assert.IsFalse(grab.IsHeld);
+            CollectionAssert.DoesNotContain(log, "released", "Only after the next simulation.");
+            for (int i = 0; i < 2; i++)
+            {
+                Simulate(1);
+                CollectionAssert.AreEqual(new[] { "grabbed", "released" }, log);
+            }
+        }
+
+        [Test]
+        public void AnotherSimulationDoesntHearAboutTheLastOne()
+        {
+            Character character = Grabbable();
+            int released = 0;
+            character.Chain.Released += _ => released++;
+            character.Chain.Grab(character.Hair[2], kAside);
+            Simulate(10);
+            Object.DestroyImmediate(character.Body.gameObject);
+            YaspSimulation.ReplaceDriver(null);
+            YaspSimulation.StartDriver().Settings = Settings;
+            Simulate(2);
+            Assert.AreEqual(0, released);
+        }
+
+        [Test]
+        public void EventsCanAddAndDeleteCharacters()
+        {
+            Character first = Grabbable("First"), second = null, third = null;
+            var log = new List<string>();
+            first.Chain.Released += _ =>
+            {
+                log.Add("first released");
+                second = Grabbable("Second");
+                second.Chain.Grabbed += grab => log.Add("second grabbed");
+                second.Chain.Released += grab =>
+                {
+                    log.Add("second released");
+                    third = Grabbable("Third");
+                };
+                second.Chain.Grab(second.Hair[2], kAside);
+                Object.DestroyImmediate(second.Body.gameObject);
+            };
+            first.Chain.Grab(first.Hair[2], kAside);
+            Simulate(10);
+            Object.DestroyImmediate(first.Body.gameObject);
+            Simulate(1);
+            CollectionAssert.AreEqual(new[] { "first released" }, log);
+            Simulate(1);
+            CollectionAssert.AreEqual(new[] { "first released", "second grabbed", "second released" }, log);
+            ChainGrab held = third.Chain.Grab(third.Hair[2], kAside);
+            Simulate(60);
+            Assert.IsTrue(held.IsHeld);
+            Assert.Less(Vector3.Distance(kAside, third.Hair[2].position), 0.01f);
+            Assert.AreEqual(3, log.Count);
+        }
+
+        [Test]
+        public void HoldingOnlyTheRootLeavesNoPose()
+        {
+            Character character = Grabbable();
+            character.Chain.CanBePosed = true;
+            int released = 0, posed = 0;
+            character.Chain.Released += _ => released++;
+            character.Chain.Posed += _ => posed++;
+            ChainGrab grab = character.Chain.Grab(character.Hair[0], kAside);
+            Simulate(10);
+            grab.ReleaseAndPose();
+            Assert.IsFalse(character.Chain.IsPosed);
+            Simulate(2);
+            Assert.AreEqual(1, released);
+            Assert.AreEqual(0, posed);
+        }
+
+        [Test]
+        public void ADeletedBoneHasNoPose([Values] bool hasBranch)
+        {
+            Character character = Grabbable();
+            if (hasBranch) NewLine(character.Hair[0], "Side 1", "Side 2");
+            PoseSecondBone(character);
+            Object.DestroyImmediate(character.Hair[1].gameObject);
+            Simulate(2);
+            AssertPosed(false, character.Chain);
+        }
+
+        [Test]
+        public void ABoneThatComesBackStillHasItsPose()
+        {
+            Character character = Grabbable();
+            NewLine(character.Hair[0], "Side 1", "Side 2");
+            PoseSecondBone(character);
+            character.Chain.Ignored = new[] { character.Hair[1] };
+            Simulate(2);
+            AssertPosed(false, character.Chain);
+            character.Chain.Ignored = null;
+            Simulate(2);
+            AssertPosed(true, character.Chain);
         }
 
         [Test]
@@ -530,6 +680,26 @@ namespace YanK.Yasp.Tests.Driver
             Character character = NewCharacter(name);
             character.Chain.CanBeGrabbed = true;
             return character;
+        }
+
+        private static void PoseSecondBone(Character character)
+        {
+            character.Chain.CanBePosed = true;
+            Simulate(1);
+            var bones = new List<Transform>();
+            character.Chain.GetBones(bones);
+            var pose = new ChainPose();
+            pose.Bones.Add(new BonePose { Bone = bones.IndexOf(character.Hair[1]), Rotation = Turned(30f) });
+            character.Chain.ApplyPose(pose);
+            Simulate(1);
+            AssertPosed(true, character.Chain);
+        }
+
+        private static void AssertPosed(bool expected, YaspChain chain)
+        {
+            Assert.AreEqual(expected, chain.IsPosed);
+            Assert.AreEqual(expected, chain.Outputs.IsPosed);
+            Assert.AreEqual(expected ? 1 : 0, chain.CapturePose().Bones.Count);
         }
 
         private static void Simulate(int frames)

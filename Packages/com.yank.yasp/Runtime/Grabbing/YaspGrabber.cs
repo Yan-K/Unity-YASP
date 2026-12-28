@@ -123,10 +123,15 @@ namespace YanK.Yasp
             }
             _wasGrabbing = grabbing;
             _poses = false;
-            if (starts && hands.TryGrab(transform.position, Vector3.zero, radius, 0f, transform, out ChainGrab held, out _))
+            if (starts)
             {
-                _held = held;
-                _offset = transform.InverseTransformPoint(held.Position);
+                if (hands.TryGrab(transform.position, Vector3.zero, radius, 0f, transform, out ChainGrab held, out _))
+                {
+                    _held = held;
+                    _offset = transform.InverseTransformPoint(held.Position);
+                }
+                // The same animation can switch on a chain and Grabbing. The next frame knows where its bones are, so it starts then.
+                else if (hands.HasStarting(transform)) _wasGrabbing = false;
             }
             if (Held == null) return;
             Vector3 place = transform.TransformPoint(_offset);

@@ -99,6 +99,9 @@ namespace YanK.Yasp
 
         private StepRule StepRule => _settings != null ? _settings.StepRule : StepRule.Default;
 
+        // Whether every component that was ever switched on is gone.
+        private bool IsEmpty => _membersToWaitFor == 0 && _colliders.Count == 0;
+
         private float DeltaTime
         {
             get
@@ -161,8 +164,8 @@ namespace YanK.Yasp
                 if (component is YaspChain chain) Hands.Forget(chain);
                 Forget(member);
             }
-            // There may be no next frame to clean up in.
-            if (_membersToWaitFor == 0 && _colliders.Count == 0) Clear();
+            // There may be no next frame to clean up in. If there is one, it still sends the events, for example that a hand let go.
+            if (IsEmpty) Clear(true);
         }
 
         // See LoopRunner.
@@ -177,7 +180,7 @@ namespace YanK.Yasp
 
         public void Dispose()
         {
-            Clear();
+            Clear(false);
             _afterSimulate = null;
             _handlers = null;
         }
@@ -211,10 +214,11 @@ namespace YanK.Yasp
                 if (group.Block != null) blocks.Add(group.Block);
         }
 
-        private void Clear()
+        // Keeps events: the next Advance sends those that are left, and then leaves the loop.
+        private void Clear(bool keepsEvents)
         {
-            _loop.Stop();
-            Hands.Clear();
+            Hands.Clear(keepsEvents);
+            if (!Hands.HasEvents) _loop.Stop();
             foreach (SceneGroup group in _groups) group.Block?.Dispose();
             foreach (Member member in _members.Values) _rest.Release(member);
             _members.Clear();
@@ -240,6 +244,8 @@ namespace YanK.Yasp
                 foreach (LiveBlock block in _running) block.ShareOutputs();
                 Hands.SendEvents();
                 CallHandlers();
+                // Only the events were left, see Clear. The handlers can have added something, or caused more events.
+                if (IsEmpty && !Hands.HasEvents) _loop.Stop();
             }
             finally
             {
