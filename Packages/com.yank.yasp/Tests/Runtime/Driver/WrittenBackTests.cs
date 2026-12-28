@@ -84,6 +84,48 @@ namespace YanK.Yasp.Tests.Driver
             }
         }
 
+        // Without the option, a first bone that something has moved rests there from then on.
+        [Test]
+        public void AFirstBoneHasNotMoved([Values] Way way, [Values] bool inEveryFrame)
+        {
+            Character character = NewHair("Character"), twin = NewHair("Twin");
+            character.Chain.BonesAreAnimated = twin.Chain.BonesAreAnimated = false;
+            Bend(character, twin);
+            for (int frame = 0; frame < kLong; frame++)
+            {
+                if (frame == 0 || inEveryFrame) WriteBack(character, way, frame == 0);
+                YaspSimulation.Simulate(kStep);
+                AssertSameHair(twin, character, $"Frame {frame},");
+            }
+        }
+
+        // The bones stay bent and stretched while the chain is off, and swing back to the same pose after that. Something else can still simulate
+        // meanwhile.
+        [Test]
+        public void WhileTheChainIsOff([Values] Way way, [Values] bool bonesAreAnimated, [Values] bool inEveryFrame, [Values("Nothing", "Runs", "Built again")] string other)
+        {
+            Character character = NewHair("Character"), twin = NewHair("Twin");
+            character.Chain.BonesAreAnimated = twin.Chain.BonesAreAnimated = bonesAreAnimated;
+            if (other == "Runs") NewLine(character.Body, "Tail 1", "Tail 2")[0].gameObject.AddComponent<YaspChain>();
+            Bend(character, twin);
+            character.Chain.enabled = twin.Chain.enabled = false;
+
+            // Not an even number, or the last sign would be the first one again.
+            for (int frame = 0; frame < 21; frame++)
+            {
+                if (frame == 0 || inEveryFrame) WriteBack(character, way, frame == 0);
+                if (frame == 0 && other == "Built again") NewLine(character.Body, "Tail 1", "Tail 2")[0].gameObject.AddComponent<YaspChain>();
+                YaspSimulation.Simulate(kStep);
+            }
+            character.Chain.enabled = twin.Chain.enabled = true;
+            for (int frame = 0; frame < kLong; frame++)
+            {
+                YaspSimulation.Simulate(kStep);
+                AssertSameHair(twin, character, $"Frame {frame},");
+            }
+            for (int i = 0; i < 3; i++) AssertSame(new Vector3(0f, 1f, 0f), character.Hair[i].localPosition, $"Hair {i}:");
+        }
+
         // In steps that are smaller than what gets lost.
         [Test]
         public void AVerySlowAnimationIsFollowed()

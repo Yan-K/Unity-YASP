@@ -32,8 +32,9 @@ namespace YanK.Yasp
     // The first bone of a chain, if nothing but scripts and the like can move it. See LiveBlock.FindMovedRoots.
     internal struct MovedRoot
     {
-        // For each number of a rotation. Something that only moves an object can still read its rotation in the world and write it back, which
-        // changes the last bits in every object above.
+        // For each number of a rotation, so about 0.001 degrees. Something that only moves an object can still read its rotation in the world and
+        // write it back, which changes the last bits in every object above. Up to 1e-6 was lost like that below 60 objects, and through angles
+        // up to 7e-6 for a bone half a degree from straight up.
         private const float kSameRotation = 1e-5f;
 
         // Index in TakeInputJob.Bones.
@@ -85,8 +86,9 @@ namespace YanK.Yasp
             return moved;
         }
 
-        // NaN is never the same.
-        public static bool IsSame(quaternion a, quaternion b) => math.all(math.abs(a.value - b.value) <= kSameRotation);
+        // Both signs are the same rotation, and half of those that go through angles get the other one. NaN is never the same.
+        public static bool IsSame(quaternion a, quaternion b) =>
+            math.all(math.abs(a.value - b.value) <= kSameRotation) || math.all(math.abs(a.value + b.value) <= kSameRotation);
     }
 
     // An object whose world pose is read, or one above such an object.
@@ -256,29 +258,27 @@ namespace YanK.Yasp
         private PoseParts FindWrittenBack(int node, PoseParts parts, in LocalPose scene, in LocalPose written, in LocalPose animated)
         {
             var own = PoseParts.None;
-            if ((parts & PoseParts.Rotation) != 0 && IsSameTurn(scene.Rotation, written.Rotation) && !IsSameTurn(written.Rotation, animated.Rotation))
-                own |= PoseParts.Rotation;
-            if ((parts & PoseParts.Position) == 0) return own;
-            float3 loss = FindLoss(Nodes[node].Parent, written.Position);
-            if (math.all(math.abs(scene.Position - written.Position) <= loss) && math.any(math.abs(written.Position - animated.Position) > loss))
-                own |= PoseParts.Position;
+            if ((parts & PoseParts.Rotation) != 0 && MovedRoot.IsSame(scene.Rotation, written.Rotation) &&
+                !MovedRoot.IsSame(written.Rotation, animated.Rotation)) own |= PoseParts.Rotation;
+            int parent = Nodes[node].Parent;
+            if ((parts & PoseParts.Position) == 0 || parent < 0) return own;
+            float farthest = 0f;
+            for (int above = parent; above >= 0; above = Nodes[above].Parent)
+                farthest = math.max(farthest, math.cmax(math.abs(World[above].Position + Origin)));
+            if (IsWrittenBack(scene.Position, written.Position, animated.Position, World[parent].Linear, farthest)) own |= PoseParts.Position;
             return own;
         }
 
-        // The same numbers as for a first bone, about 0.001 degrees. Through the world, up to 1e-6 was lost below 60 objects. Through angles it was
-        // up to 7e-6 for a bone half a degree from straight up, and half of them got the other sign.
-        private static bool IsSameTurn(quaternion a, quaternion b) => MovedRoot.IsSame(a, b) || MovedRoot.IsSame(a, new quaternion(-b.value));
-
-        // How much a local position can change on its way to the world and back. It is rounded wherever it goes through, so that depends on how
-        // far from the center of the world this is. Nothing comes back along an axis without any size.
-        private float3 FindLoss(int parent, float3 position)
+        // The same for a local position. It is rounded wherever it goes through on its way to the world and back, so what is lost depends on how
+        // far from the center of the world that is. Axes: of the parent. Farthest: the largest coordinate of the objects above, in the world.
+        public static bool IsWrittenBack(float3 scene, float3 written, float3 animated, in float3x3 axes, float farthest)
         {
-            if (parent < 0) return 0f;
-            float3x3 axes = World[parent].Linear;
-            float largest = math.cmax(math.abs(math.mul(axes, position)));
-            for (int node = parent; node >= 0; node = Nodes[node].Parent) largest = math.max(largest, math.cmax(math.abs(World[node].Position + Origin)));
             var scale = new float3(math.length(axes.c0), math.length(axes.c1), math.length(axes.c2));
-            return math.select(kLostPosition * largest / scale, 0f, scale == 0f);
+            float largest = math.max(farthest, math.cmax(math.abs(math.mul(axes, written))));
+
+            // Nothing comes back along an axis without any size.
+            float3 loss = math.select(kLostPosition * largest / scale, 0f, scale == 0f);
+            return math.all(math.abs(scene - written) <= loss) && math.any(math.abs(written - animated) > loss);
         }
 
         private float3 Movement(int index)

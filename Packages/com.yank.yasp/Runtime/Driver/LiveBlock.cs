@@ -635,6 +635,7 @@ namespace YanK.Yasp
             LocalPose before = Description.Simulation.Nodes[known.Node].Rest;
             LocalPose rest = before;
             PoseParts moved = MovedRoot.FindMoved(shown, written);
+            if ((moved & PoseParts.Position) != 0 && IsWrittenBack(bone, shown.Position, written.Position, rest.Position)) moved &= ~PoseParts.Position;
             var animated = PoseParts.None;
 
             // The description doesn't have the last place of a first bone yet, so it comes from there before anything changes.
@@ -671,6 +672,17 @@ namespace YanK.Yasp
             poses.Set(bone, rest);
             if (root >= 0) _link.SetMovedRoot(node, rest, shown);
             return true;
+        }
+
+        // Whether something has only read the position of a stretched bone in the world and set it again. The character can be somewhere else
+        // since the last frame of the block, so this asks the scene.
+        private static bool IsWrittenBack(Transform bone, float3 shown, float3 written, float3 rest)
+        {
+            Transform parent = bone.parent;
+            if (parent == null) return false;
+            float farthest = 0f;
+            for (Transform above = parent; above != null; above = above.parent) farthest = math.max(farthest, math.cmax(math.abs(above.position)));
+            return TakeInputJob.IsWrittenBack(shown, written, rest, new float3x3(parent.localToWorldMatrix), farthest);
         }
 
         // Whether any chain that moves the bone has left it where it is.
