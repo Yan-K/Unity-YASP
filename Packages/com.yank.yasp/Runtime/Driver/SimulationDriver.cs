@@ -321,7 +321,8 @@ namespace YanK.Yasp
             foreach (Member member in _members.Values)
             {
                 member.Changes = member.Component.TakeChanges();
-                // New components always say that. They haven't moved anything yet.
+                // New components always say that. They haven't moved anything yet, but can go on from where another one has left the bones.
+                if (TakesOver(member)) member.Changes &= ~ComponentChanges.Reset;
                 if (!member.Enabled && !member.IsNew && (member.Changes & ComponentChanges.Reset) != 0) member.StartsAtRest = true;
                 // Unity doesn't tell when a component is destroyed that was never on.
                 bool isDestroyed = !member.WasEnabled && member.Component == null;
@@ -487,13 +488,17 @@ namespace YanK.Yasp
             Transform root = chain.Subject;
             bool isKnown = ReferenceEquals(root, member.Root);
             bool isPlaced = isKnown && root != null && (ReferenceEquals(root.parent, member.RootParent)
-                ? member.Enabled && member.IsNew && member.Home.Block != null
+                ? member.Enabled && member.IsNew && member.Home.Block != null && !TakesOver(member)
                 : member.Enabled || member.IsFrozen);
             LookAtRoot(member);
             if (!isPlaced) return;
             LocalPose shown = TransformLink.ReadLocal(root);
             if (shown.IsFinite) _rest.Set(root, block != null ? block.TakeNewParent(chain, shown) : shown);
         }
+
+        // Whether it is a new chain on bones that another one has left where they are. They still swing back to the rest pose from before that.
+        private static bool TakesOver(Member member) =>
+            member.IsNew && member.Component is YaspChain chain && member.Home?.Block != null && member.Home.Block.IsFrozen(chain.Subject);
 
         private static void LookAtRoot(Member member)
         {

@@ -222,7 +222,7 @@ namespace YanK.Yasp.Core
         }
 
         // The pose that chains without ChainMotion.BonesAreAnimated swing around. Those that are running just go there. To start
-        // from it, as a chain does that is switched on again (events.md, E2), it also needs RestartChain or SetChainActive.
+        // from it without any motion, it also needs RestartChain or SetChainActive.
         public void SetRestLocal(int node, in LocalPose pose)
         {
             if (!pose.IsFinite) throw new ArgumentException("The pose has NaN or infinity.");

@@ -449,6 +449,47 @@ namespace YanK.Yasp.Tests.Driver
             for (int i = 0; i < 3; i++) AssertSame(Quaternion.identity, character.Hair[i].localRotation, $"Hair {i}:");
         }
 
+        // The old one is still there, so this isn't a new shape for the bones.
+        [Test]
+        public void AChainThatIsAddedCanTakeOverTheBones([Values] bool withinAFrame)
+        {
+            Character character = NewHair("Character");
+            Bend(character);
+            Quaternion bent = character.Hair[0].localRotation;
+            Assert.Greater(Quaternion.Angle(Quaternion.identity, bent), 15f, "It is bent.");
+            character.Chain.enabled = false;
+            if (!withinAFrame) Simulate(2);
+            var second = character.Hair[0].gameObject.AddComponent<YaspChain>();
+            second.TipOffset = character.Chain.TipOffset;
+            second.ReturnStrength = 0.02f;
+            Simulate(1);
+            Assert.That(Quaternion.Angle(bent, character.Hair[0].localRotation), NUnit.Framework.Is.InRange(0.1f, 8f), "The first frame");
+            Simulate(kLong);
+            for (int i = 0; i < 3; i++) AssertSame(Quaternion.identity, character.Hair[i].localRotation, $"Hair {i}:");
+        }
+
+        // YASP itself has moved the bone then, and not something that wants it to rest there.
+        [Test]
+        public void WhereAConstraintLeavesABoneIsNotItsRestPose()
+        {
+            Character character = NewHair("Character");
+            Transform source = New("Source", character.Head);
+            source.localRotation = Turned(35f);
+            var constraint = character.Hair[1].gameObject.AddComponent<YaspRotationConstraint>();
+            constraint.Sources.Add(new ConstraintSource(source));
+            constraint.enabled = false;
+            Bend(character);
+            character.Chain.enabled = false;
+            constraint.enabled = true;
+            Simulate(3);
+            constraint.enabled = false;
+            Simulate(1);
+            AssertSame(source.rotation, character.Hair[1].rotation, "Off:");
+            character.Chain.enabled = true;
+            Simulate(kLong);
+            for (int i = 0; i < 3; i++) AssertSame(Quaternion.identity, character.Hair[i].localRotation, $"Hair {i}:");
+        }
+
         // A component that is added again knows nothing of the old one.
         [Test]
         public void ANewComponentTakesTheShape([Values] bool withinAFrame)

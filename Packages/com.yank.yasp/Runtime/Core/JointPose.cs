@@ -44,6 +44,8 @@ namespace YanK.Yasp.Core
                 // A chain that hasn't run yet hasn't shown anything, and has no rotations at all.
                 JointHistory history = _data.History[i];
                 if (_data.Joints[i].End < 0 || math.all(history.Input.Rotation.value == 0f)) continue;
+                // SetResumePose can also say that nobody knows it. The joint starts from its input pose then, with the pose that it has.
+                if (!math.all(math.isfinite(history.Output.Rotation.value))) continue;
                 _data.Poses[i] = JointPose.Find(history.Input.Rotation, history.Output.Rotation);
             }
             return Release(chain, node);
@@ -94,8 +96,9 @@ namespace YanK.Yasp.Core
             for (int i = record.FirstJoint; i < record.FirstJoint + record.JointCount; i++) _data.Poses[i] = default;
         }
 
-        // For a chain that takes the pose that it is shown in as its new rest pose, like one that is switched on again (events.md, E2): without
-        // the pose of the joint, so that it doesn't count twice. Local: the pose of the node as it is shown. Nodes that aren't posed keep it.
+        // For a bone that takes the pose that it is shown in as its new rest pose, as something else has moved it while its chain was switched
+        // off: without the pose of the joint, so that it doesn't count twice. Local: the pose of the node as it is shown. Nodes that aren't
+        // posed keep it.
         public LocalPose WithoutPose(int node, in LocalPose local)
         {
             Complete();

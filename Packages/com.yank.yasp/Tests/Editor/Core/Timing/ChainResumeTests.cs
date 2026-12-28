@@ -93,6 +93,28 @@ namespace YanK.Yasp.Editor.Tests
                 Assert.Less(math.distance(what != "Position" && i >= 2 ? now : down[i], scene.State(i).StartDown), 1e-4f, $"Down for bone {i}");
         }
 
+        // Nobody knows yet how a joint is shown then, so a hand that lets go before the next frame can't leave it like that.
+        [Test]
+        public void WhatIsNotKnownIsNotPosed([Values] bool wasPosed)
+        {
+            using ChainScene scene = NewScene();
+            quaternion pose = quaternion.RotateZ(0.3f);
+            if (wasPosed) scene.Scene.SetPose(0, 3, pose);
+            LocalPose[] shape = Stop(scene, out _);
+            shape[3] = Unknown;
+            Resume(scene, shape);
+            scene.Scene.Grab(0, kBones + 1, new float3(1f, 2.2f, 0f));
+            Assert.IsTrue(scene.Scene.ReleaseAndPose(0, kBones + 1));
+            Assert.AreEqual(wasPosed, scene.Scene.TryGetPose(0, 3, out quaternion kept));
+            Assert.IsTrue(math.all(math.isfinite(kept.value)), "NaN");
+            Assert.Less(math.distance((wasPosed ? pose : quaternion.identity).value, kept.value), 1e-4f, "What it was posed like before");
+            Assert.IsTrue(scene.Scene.TryGetPose(0, 2, out _), "The one above");
+            scene.Frame(0f, kAbove);
+            AssertNear(new LocalPose(scene.Data.RestLocal[3].Position, wasPosed ? pose : quaternion.identity, 1f), scene.Scene.GetOutputLocal(3), "Starts from the input:");
+            scene.Frames(60, kStep, kAbove);
+            Assert.IsTrue(scene.IsFinite);
+        }
+
         [Test]
         public void APausedChainShowsThatPose()
         {

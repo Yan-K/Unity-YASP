@@ -661,6 +661,8 @@ namespace YanK.Yasp
         }
 
         // Whether any chain that moves the bone has left it where it is.
+        public bool IsFrozen(Transform bone) => bone != null && _bones.TryGetValue(bone, out Bone known) && IsFrozen(bone, known);
+
         private bool IsFrozen(Transform bone, in Bone known)
         {
             if (known.Chain.IsFrozen) return true;

@@ -311,8 +311,9 @@ namespace YanK.Yasp
         /// swing back from there to the same rest pose when it is switched on again.
         /// </summary>
         /// <remarks>
-        /// What this is when the chain is switched off counts. A bone that something else has moved meanwhile rests where it was put, unless an
-        /// Animator was already moving it in every frame before that. To go back at once, call <see cref="ResetMotion"/>.
+        /// What this is when the chain is switched off counts. If this was off then, a bone that something other than YASP has moved rests where
+        /// it was put, unless it is below an Animator and was already moved in every frame before that. To go back at once, call
+        /// <see cref="ResetMotion"/>.
         /// </remarks>
         public bool ResetOnDisable
         {
