@@ -275,6 +275,21 @@ namespace YanK.Yasp.Core
             return _data.Chains[chain].Paused && _data.Clocks[chain].State == ClockState.Paused;
         }
 
+        // Right after SetMovementBase, for a chain that got off another base in the last frame and moved in the world then: where the new base was
+        // in that frame, in world space. So the chain already rides on it in the next frame, and not only in the one after that. WithoutSpeed: it
+        // started in the last frame or came along, so it doesn't bring any speed from the world. Jumps are found without it.
+        public void RideFrom(int chain, in WorldPose last, bool withoutSpeed)
+        {
+            Complete();
+            ChainRecord record = _data.Chains[chain];
+            bool jumped = record.IgnoresJumps && _data.Jumped[_data.Joints[record.FirstJoint].Node];
+            ChainClock clock = _data.Clocks[chain];
+            clock.BaseState = withoutSpeed || jumped ? BaseState.Riding : BaseState.Known;
+            clock.BasePosition = last.Position - _data.Origin;
+            clock.BaseRotation = last.Rotation;
+            _data.Clocks[chain] = clock;
+        }
+
         // Whether the first joint of the chain goes from place to place by itself, like a prop that has nothing above it. Then it goes there
         // from one step to the next like the parent of any other root, also without ChainMotion.BonesAreAnimated, and it goes on doing so
         // while the chain is paused. Otherwise it is in its new place in all steps of the frame, and stays where it is while it is paused.
@@ -596,8 +611,9 @@ namespace YanK.Yasp.Core
         public RigidTransform GetSourceOffset(int constraint, int source) => _data.SourceOffsets[SourceIndex(constraint, source)];
 
         // For a block that replaces another one, before its first frame: the constraint carries on from what it remembers there. Both have
-        // to have the same target. Everything that a constraint remembers between frames has to be copied here.
-        public void ContinueConstraint(int constraint, SimBlock other, int otherConstraint)
+        // to have the same target. SameNode: for each node in here the one in the other block, or -1. Without it, the sources have to be the
+        // same ones in the same order. Everything that a constraint remembers between frames has to be copied here.
+        public void ContinueConstraint(int constraint, SimBlock other, int otherConstraint, int[] sameNode = null)
         {
             Complete();
             other.Complete();
@@ -610,10 +626,22 @@ namespace YanK.Yasp.Core
             _data.ShownLocal[record.Target] = other._data.ShownLocal[otherRecord.Target];
 
             // If sources were added or removed, it isn't known which is which.
-            if (record.SourceCount != otherRecord.SourceCount) return;
+            if (sameNode == null && record.SourceCount != otherRecord.SourceCount) return;
+
+            // The same object can be in the list more than once.
+            var taken = new bool[otherRecord.SourceCount];
             for (int i = 0; i < record.SourceCount; i++)
-                if (_data.Sources[record.FirstSource + i].Offset.Equals(other._data.Sources[otherRecord.FirstSource + i].Offset))
-                    _data.SourceOffsets[record.FirstSource + i] = other._data.SourceOffsets[otherRecord.FirstSource + i];
+            {
+                SourceRecord source = _data.Sources[record.FirstSource + i];
+                for (int k = 0; k < taken.Length; k++)
+                {
+                    SourceRecord same = other._data.Sources[otherRecord.FirstSource + k];
+                    if (taken[k] || (sameNode == null ? k != i : same.Node != sameNode[source.Node]) || !same.Offset.Equals(source.Offset)) continue;
+                    taken[k] = true;
+                    _data.SourceOffsets[record.FirstSource + i] = other._data.SourceOffsets[otherRecord.FirstSource + k];
+                    break;
+                }
+            }
         }
 
         // Keeps positions precise for a character that has moved far from the world's zero point. Nothing moves in the world.

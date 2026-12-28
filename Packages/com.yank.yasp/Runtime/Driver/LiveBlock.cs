@@ -37,9 +37,18 @@ namespace YanK.Yasp
             // As told to Sim.
             public bool Paused;
 
-            // The one of the component when it was last told to Sim, null if none. BaseNode is its node in Sim, or -1.
+            // The one of the component in the last frame, null if none. BaseNode is its node in Sim, or -1.
             public Transform Base;
             public int BaseNode;
+
+            // Its Base in the block that this one carries on from, until its first frame in here.
+            public Transform PastBase;
+
+            // It got off another base in the last frame. Sim is only told about this one in the next frame.
+            public bool ChangesBase;
+
+            // Only with ChangesBase: it started or was brought along in that frame, so it has no speed in the world.
+            public bool ChangesWithoutSpeed;
 
             // The highest world object of TransformLink that rides on the base, or -1. Its movement with the base isn't a jump.
             public int CarriedObject;
@@ -332,7 +341,7 @@ namespace YanK.Yasp
                 YaspConstraint component = _constraints[i].Component;
                 int same = Array.FindIndex(other._constraints, constraint => ReferenceEquals(constraint.Component, component));
                 if (same < 0 || past.Nodes[Sim.NodeIndex(TargetOf(i))] != other.Sim.NodeIndex(other.TargetOf(same))) continue;
-                Sim.ContinueConstraint(i, other.Sim, same);
+                Sim.ContinueConstraint(i, other.Sim, same, past.Nodes);
                 if (!ReferenceEquals(ParentOf(TargetOf(i)), other.ParentOf(other.TargetOf(same)))) Sim.SetConstraintPose(i, ReadPose(i));
                 _constraints[i].Active = other._constraints[same].Active;
                 Sim.SetConstraintActive(i, _constraints[i].Active);
@@ -354,6 +363,7 @@ namespace YanK.Yasp
                 ReadNewBones(Description.Simulation.Chains[i].Nodes, other, other.Description.Simulation.Chains[same].Nodes);
                 Sim.ContinueChain(i, other.Sim, same, past.Nodes);
                 _chains[i].Started = other._chains[same].Started;
+                _chains[i].PastBase = other._chains[same].Base ?? other._chains[same].PastBase;
             }
         }
 
@@ -821,6 +831,7 @@ namespace YanK.Yasp
             ref Chain chain = ref _chains[index];
             bool active = chain.Member.Enabled;
             bool switched = active != chain.Active;
+            bool isBrought = chain.Member.SwitchedOn || (chain.Member.Changes & (ComponentChanges.Reset | ComponentChanges.Teleport)) != 0;
             if (switched)
             {
                 chain.Active = active;
@@ -863,7 +874,7 @@ namespace YanK.Yasp
             }
             if (chain.DetectsTeleports) teleportSpeed = Mathf.Min(teleportSpeed, chain.Component.TeleportSpeed);
             BlowWind(index, ref chain);
-            Ride(index, ref chain);
+            Ride(index, ref chain, isBrought);
             bool paused = chain.Component.PauseWhenInvisible && _sights[chain.Top].IsHidden;
             if (paused != chain.Paused)
             {
@@ -896,8 +907,8 @@ namespace YanK.Yasp
             Sim.ResumeChain(index);
         }
 
-        // A base that isn't there any more, or has NaN in its pose, counts as none.
-        private void Ride(int index, ref Chain chain)
+        // A base that isn't there any more, or has NaN in its pose, counts as none. IsBrought: the chain starts in this frame, or comes along.
+        private void Ride(int index, ref Chain chain, bool isBrought)
         {
             Transform movementBase = chain.Component.MovementBase;
             Vector3 position = default;
@@ -909,6 +920,8 @@ namespace YanK.Yasp
             }
             bool rides = movementBase != null && float.IsFinite(position.x) && float.IsFinite(position.y) && float.IsFinite(position.z) &&
                 float.IsFinite(rotation.x) && float.IsFinite(rotation.y) && float.IsFinite(rotation.z) && float.IsFinite(rotation.w);
+            Transform past = chain.Base ?? chain.PastBase;
+            chain.PastBase = null;
             if (!rides)
             {
                 chain.HasBaseLast = false;
@@ -924,6 +937,16 @@ namespace YanK.Yasp
                 chain.BaseNode = node >= 0 ? Sim.NodeIndex(node) : -1;
                 chain.CarriedObject = _link.IndexOf(Carried(chain.Component.Subject, movementBase));
                 chain.HasBaseLast = false;
+
+                // Straight from one base to another. In this frame there is none, or the way between them would count as movement of the base.
+                chain.ChangesBase = !(past is null) && !ReferenceEquals(past, movementBase);
+                if (chain.ChangesBase)
+                {
+                    chain.ChangesWithoutSpeed = isBrought;
+                    KeepBase(ref chain, position, rotation);
+                    Sim.ClearMovementBase(index);
+                    return;
+                }
             }
 
             // Sim only finds jumps of bones by itself. Those of the objects above come from the transforms.
@@ -934,13 +957,25 @@ namespace YanK.Yasp
                 float3 move = (float3)position + math.rotate(turn, last - chain.BasePosition) - last;
                 if (math.all(math.isfinite(move))) _link.SetCarried(chain.CarriedObject, move);
             }
+            Sim.SetMovementBase(index, PoseOf(position, rotation), chain.BaseNode);
+            if (chain.ChangesBase && chain.HasBaseLast) Sim.RideFrom(index, PoseOf(chain.BasePosition, chain.BaseRotation), chain.ChangesWithoutSpeed);
+            chain.ChangesBase = false;
+            KeepBase(ref chain, position, rotation);
+        }
+
+        private static void KeepBase(ref Chain chain, Vector3 position, Quaternion rotation)
+        {
             chain.HasBaseLast = true;
             chain.BasePosition = position;
             chain.BaseRotation = rotation;
+        }
+
+        private static WorldPose PoseOf(float3 position, quaternion rotation)
+        {
             WorldPose pose = WorldPose.Identity;
             pose.Position = position;
-            pose.Rotation = math.normalizesafe((quaternion)rotation);
-            Sim.SetMovementBase(index, pose, chain.BaseNode);
+            pose.Rotation = math.normalizesafe(rotation);
+            return pose;
         }
 
         // The base if it is above the root, or else the object at the top of the character.

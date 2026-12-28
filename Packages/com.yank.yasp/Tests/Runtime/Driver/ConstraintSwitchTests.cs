@@ -26,6 +26,16 @@ namespace YanK.Yasp.Tests.Driver
             BuiltAgain
         }
 
+        // What happens to the list of sources.
+        public enum NewSources
+        {
+            TheSame,
+            Swapped,
+            OneMore,
+            OneLess,
+            WithoutTheFirstOfTheSameTwo
+        }
+
         private static readonly Vector3 kOwn = new Vector3(1f, 2f, 3f);
 
         private Transform _top;
@@ -131,6 +141,40 @@ namespace YanK.Yasp.Tests.Driver
             _body.localPosition = new Vector3(0f, 9f, 0f);
             YaspSimulation.Simulate(kStep);
             AssertSame(kOwn, _target.position, "Held again:");
+        }
+
+        // C16. The offsets that keep the target where it was let go belong to the objects, wherever those are in the list afterwards.
+        [Test]
+        public void ReleasedOffsetsStayWithTheirSources([Values] NewSources change)
+        {
+            Object.DestroyImmediate(_constraint);
+            var held = new Vector3(1f, 0f, 0f);
+            _target.localPosition = held;
+            _source.position = Vector3.zero;
+            Transform turned = New("Turned"), idle = New("Idle");
+            turned.SetPositionAndRotation(Vector3.zero, new Quaternion(0f, 1f, 0f, 0f));
+            idle.position = new Vector3(0f, 5f, 0f);
+            var constraint = _target.gameObject.AddComponent<YaspParentConstraint>();
+            if (change == NewSources.OneLess) constraint.Sources.Add(new ConstraintSource(idle, 0f));
+            if (change == NewSources.WithoutTheFirstOfTheSameTwo)
+                constraint.Sources.Add(new ConstraintSource(_source) { PositionOffset = new Vector3(0f, 3f, 0f) });
+            constraint.Sources.Add(new ConstraintSource(_source));
+            constraint.Sources.Add(new ConstraintSource(turned));
+            constraint.HoldInWorld = constraint.RebakeOnRelease = true;
+            YaspSimulation.Simulate(kStep);
+            constraint.HoldInWorld = false;
+            YaspSimulation.Simulate(kStep);
+            AssertSame(held, _target.position, "Let go:");
+
+            if (change == NewSources.Swapped) (constraint.Sources[0], constraint.Sources[1]) = (constraint.Sources[1], constraint.Sources[0]);
+            else if (change == NewSources.OneMore) constraint.Sources.Insert(0, new ConstraintSource(idle, 0f));
+            else if (change != NewSources.TheSame) constraint.Sources.RemoveAt(0);
+            for (int frame = 0; frame < 3; frame++)
+            {
+                YaspSimulation.Simulate(kStep);
+                AssertSame(held, _target.position, $"Frame {frame}:");
+                AssertSame(Quaternion.identity, _target.rotation, $"Frame {frame}:");
+            }
         }
 
         // C15 and C19.

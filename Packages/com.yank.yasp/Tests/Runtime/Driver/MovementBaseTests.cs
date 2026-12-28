@@ -92,6 +92,98 @@ namespace YanK.Yasp.Tests.Driver
             Assert.Less(largest, 0.05f);
         }
 
+        // Straight from one base to another. Nothing moves, so neither does the hair.
+        [Test]
+        public void ChangingToAnotherBaseDoesNotJump([Values("Below the car", "Next to the car")] string how, [Values(1f, 100f)] float distance)
+        {
+            Transform road = New("Road"), car = New("Car", road), other = New("Other car", road);
+            other.localPosition = new Vector3(distance, 0f, 0f);
+            Character character = NewHanging("Character");
+            if (how == "Below the car") character.Body.SetParent(car, false);
+            character.Chain.MovementBase = car;
+            Simulate(5f);
+            Quaternion before = character.Hair[0].localRotation;
+            if (how == "Below the car") character.Body.SetParent(other, true);
+            character.Chain.MovementBase = other;
+            float largest = 0f;
+            for (int frame = 0; frame < 60; frame++)
+            {
+                YaspSimulation.Simulate(kStep);
+                largest = math.max(largest, Quaternion.Angle(before, character.Hair[0].localRotation));
+            }
+            Assert.Less(largest, 0.1f);
+            Assert.IsTrue(Sim(character.Chain).HasMovementBase(0));
+        }
+
+        // One car passes the other, and the character goes on with that one. The hair swings as that of a twin that got on it from the ground.
+        // Only the air bends the hair of the twin a little while it runs next to the first car, so then they aren't exactly the same.
+        [Test]
+        public void ChangingBetweenMovingCars([Values("Below the car", "Next to the car")] string how, [Values(0f, 5f)] float speed)
+        {
+            Transform road = New("Road"), car = New("Car", road), other = New("Other car", road);
+            Character character = NewHanging("Character"), twin = NewHanging("Twin");
+            if (how == "Below the car") character.Body.SetParent(car, false);
+            character.Chain.MovementBase = car;
+            float largest = 0f;
+            Quaternion before = default;
+            for (int frame = -300; frame < 120; frame++)
+            {
+                float time = frame * kStep;
+                car.localPosition = new Vector3(speed * time, 0f, 0f);
+                other.localPosition = new Vector3(20f * time, 0f, 3f);
+                Vector3 place = frame < 0 ? car.localPosition : other.localPosition - new Vector3(0f, 0f, 3f);
+                if (frame == 0)
+                {
+                    if (how == "Below the car") character.Body.SetParent(other, true);
+                    character.Chain.MovementBase = twin.Chain.MovementBase = other;
+                    before = character.Hair[0].localRotation;
+                }
+                character.Body.position = place;
+                twin.Body.position = place - new Vector3(0f, 0f, 50f);
+                YaspSimulation.Simulate(kStep);
+                if (frame < 0) continue;
+                float allowed = speed == 0f ? 0.2f : 3f;
+                for (int i = 0; i < 2; i++) AssertClose(twin.Hair[i].localRotation, character.Hair[i].localRotation, $"Frame {frame}, hair {i}", allowed);
+                largest = math.max(largest, Quaternion.Angle(before, character.Hair[0].localRotation));
+            }
+            Assert.Greater(largest, 2f, "It has to swing.");
+        }
+
+        // The character starts again or is somewhere else in the frame where it changes cars. It is in the other car from then on, and the way of
+        // that one doesn't count.
+        [Test]
+        public void JumpingFromOneCarToAnother([Values("Moved", "Teleport", "Reset", "Switched on again")] string how, [Values] bool isBelow)
+        {
+            Transform car = New("Car"), other = New("Other car");
+            Character character = NewHanging("Character"), twin = NewHanging("Twin");
+            if (isBelow) character.Body.SetParent(car, false);
+            character.Chain.MovementBase = car;
+            for (int frame = 0; frame < 120; frame++)
+            {
+                float time = frame * kStep;
+                car.localPosition = new Vector3(5f * time, 0f, 0f);
+                other.localPosition = new Vector3(20f * time, 0f, 100f);
+                if (frame == 60)
+                {
+                    if (isBelow) character.Body.SetParent(other, false);
+                    character.Chain.MovementBase = other;
+                    foreach (YaspChain chain in new[] { character.Chain, twin.Chain })
+                    {
+                        if (how == "Teleport") chain.Teleport();
+                        else if (how == "Reset") chain.ResetMotion();
+                        else if (how == "Switched on again")
+                        {
+                            chain.enabled = false;
+                            chain.enabled = true;
+                        }
+                    }
+                }
+                if (!isBelow) character.Body.position = (frame < 60 ? car : other).localPosition;
+                YaspSimulation.Simulate(kStep);
+                for (int i = 0; i < 2; i++) AssertClose(twin.Hair[i].localRotation, character.Hair[i].localRotation, $"Frame {frame}, hair {i}");
+            }
+        }
+
         // A base that is gone counts as none.
         [Test]
         public void ADeletedBaseIsNone()
@@ -134,6 +226,9 @@ namespace YanK.Yasp.Tests.Driver
         {
             for (int frame = 0; frame < seconds / kStep; frame++) YaspSimulation.Simulate(kStep);
         }
+
+        private static void AssertClose(Quaternion expected, Quaternion actual, string what, float degrees = 0.2f) =>
+            Assert.Less(Quaternion.Angle(expected, actual), degrees, what);
 
         private static bool Jumped(Character character) => Sim(character.Chain).Data.Jumped[Node(character.Chain, character.Head)];
     }
