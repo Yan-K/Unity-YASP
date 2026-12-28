@@ -67,9 +67,9 @@ YASP 每幀跑一次，在 Animator 和所有 `LateUpdate` 之後。所以 IK �
 
 靜止姿勢是鏈第一次啟用時骨頭的姿勢。
 
-鏈在彎著的時候停用，會維持彎著。重新啟用時，**骨頭會從那裡晃回同一個靜止姿勢**。打開 **Reset On Disable** 時，鏈一停用，骨頭就直接回到靜止姿勢。不打開它，也可以在鏈啟用後呼叫 `ResetMotion`，讓骨頭直接回去。見[腳本](scripting.md#重新開始resetmotion)。
+鏈在彎著的時候停用，會維持彎著。之後重新啟用它，或啟用有同一組骨頭的另一條鏈時，**骨頭會從那裡晃回同一個靜止姿勢**。打開 **Reset On Disable** 時，鏈一停用，骨頭就直接回到靜止姿勢。不打開它，也可以在鏈啟用後呼叫 `ResetMotion`，讓骨頭直接回去。見[腳本](scripting.md#重新開始resetmotion)。
 
-元件所在的物件停用再啟用時，也一樣。停用期間被其他東西移動過的骨頭，放到哪裡就在哪裡靜止。沒有打開 **Reset On Disable** 時，鏈停用前就由 Animator 或 Animation 每一幀移動的骨頭除外，它們維持原本的靜止姿勢。
+元件所在的物件停用再啟用時，也一樣。停用期間被其他東西移動過的骨頭，放到哪裡就在哪裡靜止。沒有打開 **Reset On Disable** 時，有兩種骨頭除外，它們維持原本的靜止姿勢：只被 YASP constraint 移動過的，以及在 Animator 或 Animation 底下、鏈停用前就每一幀都被移動的。
 
 Root、Ignored、Exclude Other Chains、Tip Offset、Branch Mode 和 Colliders 可以在場景播放時改。改了馬上生效，靜止姿勢不變。還在鏈裡的骨頭繼續晃，新加入的從它們現在的位置開始，被排除的回到靜止姿勢。
 

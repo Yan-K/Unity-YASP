@@ -632,6 +632,7 @@ public sealed class DragBone
 - **風：** `SetWind` 給鏈一個 `ChainWind`，裡面有世界座標的 `Direction`，以及和 [YASP Wind](wind.md) 一樣的 `Strength`、`Turbulence` 和 `GustSpeed`。設了之後一直有效，直到再設一次。每根骨頭受多少風，看它 `JointSettings` 裡的 `Wind`。這個值預設是 0，要自己設，設成 1 才會受到完整的風。
 - **先跑幾秒：** `Settle(chain, seconds)` 讓鏈在下一幀一開始，先在原地跑這麼久。`Settle(seconds)` 對所有的鏈都這樣做。
 - **暫停：** `SetChainPaused` 讓鏈從下一幀開始停住，直到再設一次。骨頭停在原地。
+- **從某個姿勢接下去：** `SetResumePose` 給一個關節它現在顯示的 local 姿勢，`ResumeChain` 讓鏈在下一幀從那裡開始，沒有任何速度。關節要傳它在 `ChainDescription` 的 `Nodes` 裡的索引。NaN：不知道，那一部分就從輸入姿勢開始。`ResumeChain` 要在 `scene.Block.SetChainActive` 之後呼叫。
 - **搭車：** `SetMovementBase` 給鏈一個車子或電梯的姿勢，用世界座標。每一幀之前都要設。基準是描述裡的節點時傳它的節點，不是就傳 -1。`ClearMovementBase` 拿掉它。
 
 ### 全域 collider

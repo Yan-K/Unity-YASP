@@ -632,6 +632,7 @@ public sealed class DragBone
 - **風：** `SetWind` は、チェーンに `ChainWind` を設定します。これには、ワールドでの `Direction` と、[YASP Wind](wind.md) と同じ `Strength`、`Turbulence`、`GustSpeed` があります。もう一度設定するまで、そのまま有効です。各ボーンが受ける風の量は、`JointSettings` の `Wind` で決まります。設定しない限り 0 です。風をすべて受けるには、1 にしてください。
 - **落ち着かせる処理：** `Settle(chain, seconds)` は、次のフレームの始めに、チェーンをその場で指定した秒数だけ動かします。`Settle(seconds)` は、すべてのチェーンで同じことを行います。
 - **一時停止：** `SetChainPaused` は、もう一度設定するまで、次のフレームからチェーンを止めます。ボーンはその場にとどまります。
+- **ポーズから続ける：** `SetResumePose` は、関節に、今表示されているローカルのポーズを設定します。`ResumeChain` は、次のフレームで、チェーンをそのポーズから速度のない状態で始めます。関節は、`ChainDescription` の `Nodes` の中でのインデックスで渡します。NaN は不明という意味で、その部分は入力ポーズから始まります。`ResumeChain` は、`scene.Block.SetChainActive` の後で呼び出してください。
 - **乗り物：** `SetMovementBase` は、車やエレベーターのポーズを、ワールド空間でチェーンに設定します。毎フレーム、フレームの前に設定してください。乗り物が記述のノードの 1 つなら、そのノードを渡し、そうでなければ -1 を渡します。`ClearMovementBase` で解除します。
 
 ### グローバルコライダー
