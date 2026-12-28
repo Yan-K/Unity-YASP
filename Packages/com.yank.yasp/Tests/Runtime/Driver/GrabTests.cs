@@ -615,32 +615,59 @@ namespace YanK.Yasp.Tests.Driver
             CollectionAssert.AreEqual(new[] { "posed", "cleared" }, log);
         }
 
+        // The component is on another object, so it is still there to tell.
         [Test]
-        public void NothingIsClearedWithTheWholeChain([Values("Chain", "Bones", "Character", "Switched off")] string what)
+        public void DeletingAllBonesClearsThePose([Values] bool isLast)
+        {
+            if (!isLast) Grabbable("Other");
+            Character character = Grabbable();
+            Object.DestroyImmediate(character.Chain);
+            YaspChain chain = character.Chain = character.Head.gameObject.AddComponent<YaspChain>();
+            chain.Root = character.Hair[0];
+            PoseSecondBone(character);
+            var log = new List<string>();
+            var bones = new List<Transform>();
+            chain.PoseCleared += cleared =>
+            {
+                Assert.AreSame(chain, cleared);
+                cleared.GetBones(bones);
+                cleared.ClearPose();
+                log.Add($"cleared {cleared.IsPosed} {cleared.Outputs.IsPosed} {cleared.CapturePose().Bones.Count} {bones.Count}");
+            };
+            Object.DestroyImmediate(character.Hair[0].gameObject);
+            Assert.IsEmpty(log, "Only after the next simulation.");
+            Simulate(2);
+            CollectionAssert.AreEqual(new[] { "cleared False False 0 0" }, log);
+
+            chain.Root = NewLine(character.Head, "New 1", "New 2")[0];
+            Simulate(2);
+            Assert.IsFalse(chain.IsPosed);
+            Assert.AreEqual(1, log.Count, "It had no pose any more.");
+        }
+
+        [Test]
+        public void NothingIsClearedWithoutTheComponent([Values("Chain", "Character", "Switched off", "Bone while switched off")] string what)
         {
             // Without another one, the simulation would end.
             Grabbable("Other");
             Character character = Grabbable();
-            if (what == "Bones")
-            {
-                // On another object, so that it stays.
-                Object.DestroyImmediate(character.Chain);
-                character.Chain = character.Head.gameObject.AddComponent<YaspChain>();
-                character.Chain.Root = character.Hair[0];
-            }
             PoseSecondBone(character);
             YaspChain chain = character.Chain;
             int cleared = 0;
             chain.PoseCleared += _ => cleared++;
-            if (what == "Switched off") chain.enabled = false;
-            else Object.DestroyImmediate(what == "Chain" ? chain : what == "Bones" ? (Object)character.Hair[0].gameObject : character.Body.gameObject);
+            if (what == "Chain") Object.DestroyImmediate(chain);
+            else if (what == "Character") Object.DestroyImmediate(character.Body.gameObject);
+            else chain.enabled = false;
             Simulate(2);
+            if (what == "Bone while switched off")
+            {
+                Object.DestroyImmediate(character.Hair[1].gameObject);
+                // Something else in the character runs, so it is built again.
+                New("Eye", character.Head).gameObject.AddComponent<YaspAimConstraint>();
+                Simulate(2);
+            }
             Assert.AreEqual(0, cleared);
             Assert.AreEqual(what == "Switched off", Driver.Hands.IsPosed(chain));
-            if (what != "Bones") return;
-            chain.Root = NewLine(character.Head, "New 1", "New 2")[0];
-            Simulate(2);
-            Assert.AreEqual(0, cleared, "It had no pose any more.");
         }
 
         [Test]

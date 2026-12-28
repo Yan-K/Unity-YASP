@@ -425,7 +425,7 @@ namespace YanK.Yasp
 
         /// <summary>
         /// The chain lost its pose, from <see cref="ClearPose"/>, or <see cref="ResetOnDisable"/> when it was switched off, or because none of
-        /// the bones that were posed are left in it.
+        /// the bones that were posed are left in it. For that one, the chain has to be switched on.
         /// </summary>
         public event Action<YaspChain> PoseCleared;
 

@@ -315,7 +315,7 @@ public class PullWithPointer : MonoBehaviour
 - **抓：** `YaspSimulation.TryGrab` 抓住所有鏈裡離一個點最近的關節，或離一條射線最近的，射線上的第一根骨頭優先。距離是骨頭的表面最遠可以離多遠。`YaspChain.Grab` 抓住一根指定骨頭的位置；加上 `atTip` 時，抓的是最後一根骨頭的末端。關節會留在原地直到 `MoveTo`；用 `Grab` 時則往你傳入的位置去。
 - **一個 `ChainGrab`** 就是一隻手。`MoveTo` 設定關節從下一次模擬開始要去哪裡。`Release` 放開，`ReleaseAndPose` 放開並留下姿勢。放開之後 `IsHeld` 永遠是 false，手自己放開時也一樣。`Chain`、`Bone`、`AtTip` 和 `Position` 告訴你它抓著什麼、在哪裡。`GetGrabs` 列出抓著一條鏈的所有手。
 - **現在，或上一次模擬：** 鏈的 `IsGrabbed` 和 `IsPosed` 是現在的狀態，呼叫完馬上就會變。`Outputs.IsGrabbed` 和 `Outputs.IsPosed` 是上一次模擬的結果，和 YASP Animator Output 一樣。
-- **事件**在模擬之後送出：`Grabbed` 和 `Released` 帶著 `ChainGrab`，`Posed` 和 `PoseCleared` 帶著鏈。手自己放開時也會送 `Released`。擺過姿勢的骨頭全部被刪掉或加進 **Ignored** 時，也會送 `PoseCleared`，但整條鏈被刪掉時不會。
+- **事件**在模擬之後送出：`Grabbed` 和 `Released` 帶著 `ChainGrab`，`Posed` 和 `PoseCleared` 帶著鏈。手自己放開時也會送 `Released`。擺過姿勢的骨頭全部被刪掉或加進 **Ignored** 時，也會送 `PoseCleared`，但鏈關著時不會。
 - **姿勢：** `CapturePose` 把姿勢變成單純的數字，可以存起來或傳出去。`ApplyPose` 換成另一個姿勢，骨頭會自己過去。空的姿勢等於 `ClearPose`。這些都需要 **Can Be Posed**。每個 `BonePose` 用骨頭在 `GetBones` 清單裡的位置代表它，root 在最前面；只要鏈的骨頭一樣，在哪裡順序都一樣。
 - 鏈不能被抓、被停用，以及不在 Play Mode 時，抓取會傳回 null 或 false。鏈一啟用，`YaspChain.Grab` 就可以用。`YaspSimulation.TryGrab` 只找得到上一次模擬有在跑的鏈：第一次模擬之前會傳回 false，剛重新啟用的鏈也還找不到。
 

@@ -437,8 +437,8 @@ namespace YanK.Yasp
                 }
                 pose.WasPosed = block.Sim.IsPosed(index);
             }
-            // Without its root, all of the chain was deleted. Nobody hears about its pose then, like when the component is deleted.
-            if (wasPosed && !pose.WasPosed && chain.Subject != null) Queue(GrabEvent.PoseCleared, chain, null);
+            // Only from chains that are switched on.
+            if (wasPosed && !pose.WasPosed && chain.IsRunning) Queue(GrabEvent.PoseCleared, chain, null);
         }
 
         private void Queue(GrabEvent kind, YaspChain chain, ChainGrab grab)
