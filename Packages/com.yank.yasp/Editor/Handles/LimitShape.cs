@@ -76,8 +76,9 @@ namespace YanK.Yasp.Editor
             if (!(length > 0f)) return false;
 
             float place = shape.CurvePositions[index].Bone;
-            var tilt = new Vector3(chain.LimitPitchDegrees.Evaluate(place), chain.LimitYawDegrees.Evaluate(place), chain.LimitRollDegrees.Evaluate(place));
-            limit = Create(chain.LimitMode, parent, parent.TransformPoint(rest.Position), math.normalize(bone), rest.Rotation, tilt,
+            // With a curve they can be larger. The simulation stops there too.
+            var tilt = new float3(chain.LimitPitchDegrees.Evaluate(place), chain.LimitYawDegrees.Evaluate(place), chain.LimitRollDegrees.Evaluate(place));
+            limit = Create(chain.LimitMode, parent, parent.TransformPoint(rest.Position), math.normalize(bone), rest.Rotation, math.clamp(tilt, -180f, 180f),
                 chain.AngleLimitDegrees.Evaluate(place), chain.SideAngleLimitDegrees.Evaluate(place), length * kSizeOfBone);
             return true;
         }

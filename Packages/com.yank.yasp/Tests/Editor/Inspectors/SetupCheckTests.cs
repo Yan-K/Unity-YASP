@@ -342,6 +342,27 @@ namespace YanK.Yasp.Editor.Tests.Inspectors
             Assert.AreEqual("", Hints(chain));
         }
 
+        // It also stops bones without a radius.
+        [TestCase(ColliderShape.Sphere)]
+        [TestCase(ColliderShape.Capsule)]
+        public void KeepInsideNeedsNoRadius(ColliderShape shape)
+        {
+            YaspChain chain = Chain(Bones[0]);
+            Collide(chain, shape);
+            YaspCollider room = chain.Colliders[0];
+            room.KeepInside = true;
+            Assert.AreEqual("", Hints(chain));
+            Collide(chain, ColliderShape.Sphere);
+            chain.Colliders = new[] { room, chain.Colliders[0] };
+            Assert.AreEqual(UiText.NoRadius, Hints(chain), "Another one stops them only with a radius:");
+
+            chain.Colliders = null;
+            room.IsGlobal = true;
+            Assert.AreEqual("", Hints(chain), "Global:");
+            room.KeepInside = false;
+            Assert.AreEqual(UiText.NoRadiusForGlobals, Hints(chain));
+        }
+
         // Nobody put those into the list, so the text says where they come from. They can belong to another character.
         [Test]
         public void GlobalCollidersAlsoNeedARadius([Values] bool isOfAnother)
@@ -513,16 +534,78 @@ namespace YanK.Yasp.Editor.Tests.Inspectors
             Assert.AreEqual(UiText.MissingSource + " [Left (Position Constraint), Right (Position Constraint)]", Hints(left, right));
         }
 
+        // It works, but often the root is still the one from before the component was copied to this character.
         [Test]
-        public void ControllingAnotherCharacterDoesNothing()
+        public void ControllingAnotherCharacterIsPointedOut()
         {
             YaspConstraint constraint = Follow<YaspPositionConstraint>(New("Hat", Root), New("Head", Root));
             constraint.ConstrainedObject = New("Stranger");
-            Assert.AreEqual(UiText.ObjectOutsideRoot("Stranger", "Character") + " [Stranger]", Hints(constraint));
-            Fix(UiText.MoveToSources, constraint);
-            CollectionAssert.AreEqual(new[] { "Head", "Stranger" }, constraint.Sources.Select(source => source.Transform.name));
-            Assert.IsNull(constraint.ConstrainedObject);
+            Assert.AreEqual(UiText.OutsideRoot("Stranger") + " [Stranger]", Hints(constraint));
+            CollectionAssert.IsEmpty(SetupCheck.Run(new[] { constraint }).Single().Fixes, "It follows something, so nothing is in the wrong field:");
+            constraint.ConstrainedObject = null;
             Assert.AreEqual("", Hints(constraint));
+
+            Transform another = New("Another"), settings = New("Settings", another);
+            YaspChain chain = Chain(settings);
+            YaspCollider collider = NewOn<YaspCollider>(settings);
+            collider.IsGlobal = true;
+            chain.Radius = 0.1f;
+            chain.Root = collider.Root = Bones[0];
+            Assert.AreEqual(UiText.OutsideRoot("A") + " [A]", Hints(chain));
+            Assert.AreEqual(UiText.OutsideRoot("A") + " [A]", Hints(collider));
+            Assert.AreEqual(UiText.OutsideRoot("A") + " [Settings (Chain), A, Settings (Collider)]", Hints(chain, collider));
+            ((IVersionedData)chain).DataVersion = 99;
+            Assert.AreEqual("", Hints(chain), "From a newer version:");
+            ((IVersionedData)chain).DataVersion = 1;
+            another.SetParent(Root, false);
+            Assert.AreEqual("", Hints(chain, collider), "The same character:");
+        }
+
+        // All others are looked for where the object is.
+        [Test]
+        public void ComponentsThatControlAnotherCharacterHaveTheOtherHintsToo()
+        {
+            Transform another = New("Another"), head = New("Head", another), stranger = New("Stranger", Root);
+            YaspConstraint constraint = Follow<YaspPositionConstraint>(New("Hat", another), head);
+            constraint.ConstrainedObject = stranger;
+            head.localPosition = Vector3.up;
+            Assert.AreEqual(UiText.OutsideRoot("Stranger") + " [Stranger]\n" + UiText.NotActivated, Hints(constraint));
+            Fix(UiText.Activate, constraint);
+            Assert.AreEqual(UiText.OutsideRoot("Stranger") + " [Stranger]", Hints(constraint));
+
+            // Nothing to follow: this one still has its button.
+            constraint.Sources.Clear();
+            Assert.AreEqual(UiText.OutsideRoot("Stranger") + " [Stranger]\n" + UiText.NothingToFollow("Stranger") + " [Stranger]", Hints(constraint));
+            Fix(UiText.MoveToSources, constraint);
+            Assert.AreSame(stranger, constraint.Sources.Single().Transform);
+            Assert.IsNull(constraint.ConstrainedObject);
+
+            // Copied from the other character, where the bones already have one.
+            YaspChain original = Chain(Bones[0]), copy = Chain(New("Copy", another));
+            copy.Root = Bones[0];
+            YaspCollider ball = NewOn<YaspCollider>(New("Ball", another));
+            copy.Colliders = new[] { ball };
+            string sharing = UiText.SharedObject("A") + " [A (Chain)]";
+            Assert.AreEqual(UiText.OutsideRoot("A") + " [A]\n" + sharing + "\n" + UiText.NoRadius, Hints(copy));
+            Fix(UiText.SetRadius, copy);
+            Assert.AreEqual(0.2f, copy.Radius.Value);
+            Assert.AreEqual("", Hints(original), "Nothing is wrong with this one:");
+        }
+
+        // Also when the character that the checked one controls was already looked at with another one.
+        [Test]
+        public void CirclesOfComponentsElsewhereAreFoundWithSeveralSelected()
+        {
+            Transform left = New("Left", New("Second")), right = New("Right", left.parent);
+            YaspConstraint first = Follow<YaspPositionConstraint>(New("Eye", Root), left);
+            Follow<YaspPositionConstraint>(left, right);
+            YaspConstraint elsewhere = NewOn<YaspPositionConstraint>(New("Control", New("Third")));
+            elsewhere.ConstrainedObject = right;
+            elsewhere.Sources.Add(new ConstraintSource(left));
+            void AssertFound(params YaspComponent[] selected) => Assert.AreEqual(1, SetupCheck.Run(selected).Count(hint => hint.Text == UiText.Loop));
+            AssertFound(elsewhere);
+            AssertFound(first, elsewhere);
+            AssertFound(elsewhere, first);
         }
 
         // It is easy to take Constrained Object for the object to follow.

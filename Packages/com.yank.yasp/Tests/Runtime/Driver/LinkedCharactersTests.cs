@@ -60,6 +60,29 @@ namespace YanK.Yasp.Tests.Driver
             }
         }
 
+        // What a component controls counts, not where it is: a prop held by a hand, or the hair of somebody else.
+        [Test]
+        public void AComponentCanControlAnotherCharacter([Values] bool animated)
+        {
+            Character first = NewSwinging("First"), twin = NewSwinging("Twin");
+            Transform settings = New("Settings", New("Second")), prop = New("Prop");
+            YaspChain chain = settings.gameObject.AddComponent<YaspChain>();
+            chain.Apply(first.Chain.Capture());
+            chain.Root = first.Hair[0];
+            Object.DestroyImmediate(first.Chain);
+            YaspPositionConstraint grip = Follow(settings, first.Hair[2]);
+            grip.ConstrainedObject = prop;
+            for (int i = 0; i < 60; i++)
+            {
+                if (animated) prop.localPosition = new Vector3(5f, 0f, 0f);
+                foreach (Transform body in new[] { first.Body, twin.Body }) body.localPosition = new Vector3(math.sin(0.2f * i), 0f, 0f);
+                YaspSimulation.Simulate(kStep);
+                AssertSame(first.Hair[2].position, prop.position, $"Frame {i}");
+                for (int k = 0; k < 3; k++) AssertSame(twin.Hair[k].localRotation, first.Hair[k].localRotation, $"Frame {i}, bone {k}");
+            }
+            Assert.Greater(Quaternion.Angle(Quaternion.identity, first.Hair[1].localRotation), 0.1f, "It moves:");
+        }
+
         // The last one follows the first one through the others, whichever was there first.
         [Test]
         public void ManyCanFollowEachOther([Values] bool backwards)

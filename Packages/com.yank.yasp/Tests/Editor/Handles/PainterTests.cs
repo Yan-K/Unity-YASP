@@ -77,6 +77,37 @@ namespace YanK.Yasp.Editor.Tests.SceneHandles
             Assert.IsFalse(LimitShape.TryGet(shape, 3, out _));
         }
 
+        // The simulation limits what the curve makes of them, like all settings.
+        [Test]
+        public void TheTiltOfALimitStopsAtHalfATurn([Values(LimitMode.Cone, LimitMode.Hinge, LimitMode.Polar)] LimitMode mode)
+        {
+            ChainShape shape = Shape(Chain(2), chain =>
+            {
+                AnimationCurve twice = AnimationCurve.Constant(0f, 1f, 2f);
+                chain.LimitMode = mode;
+                chain.LimitPitchDegrees = new CurveValue(120f, twice);
+                chain.LimitYawDegrees = new CurveValue(-100f, twice);
+                chain.LimitRollDegrees = new CurveValue(70f, twice);
+            });
+            Assert.IsTrue(LimitShape.TryGet(shape, 0, out LimitShape limit));
+            Assert.AreEqual(new Vector3(180f, -180f, 140f), limit.TiltDegrees);
+        }
+
+        // Of the space that a dragged position is stored in.
+        [Test]
+        public void TheSizeOfASpaceIsThatOfItsLongestAxis()
+        {
+            Transform armature = New("Armature"), bone = New("Bone", armature);
+            Assert.AreEqual(1f, HandleMath.SizeOf(null));
+            Assert.AreEqual(1f, HandleMath.SizeOf(bone));
+            armature.localScale = new Vector3(100f, 100f, 100f);
+            Assert.AreEqual(100f, HandleMath.SizeOf(bone), 1e-3f);
+            armature.localScale = new Vector3(1f, -3f, 0.5f);
+            Assert.AreEqual(3f, HandleMath.SizeOf(bone), 1e-5f);
+            armature.localScale = Vector3.zero;
+            Assert.AreEqual(1f, HandleMath.SizeOf(bone), "Nothing can be divided by 0:");
+        }
+
         [Test]
         public void ARootThatStaysStillHasNoLimit([Values] BranchMode mode)
         {

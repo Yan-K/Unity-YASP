@@ -17,7 +17,7 @@ namespace YanK.Yasp.Editor.Tests.Components
 
         private static IEnumerable<Type> AllTypes => FieldContract.Components.Concat(FieldContract.Assets);
 
-        private static IEnumerable<Type> TypesWithNumbers => FieldContract.Components.Where(type => typeof(YaspComponent).IsAssignableFrom(type));
+        private static IEnumerable<Type> TypesWithNumbers => FieldContract.Components.Where(type => type != typeof(YaspAnimatorOutput));
 
         private static IEnumerable<Type> Constraints => FieldContract.Components.Where(type => typeof(YaspConstraint).IsAssignableFrom(type));
 
@@ -159,20 +159,29 @@ namespace YanK.Yasp.Editor.Tests.Components
         [Test]
         public void NewerDataIsKeptAsItIs([ValueSource(nameof(TypesWithNumbers))] Type type)
         {
-            var component = (YaspComponent)Create(type);
-            string number = type == typeof(YaspChain) ? "teleportSpeed" : type == typeof(YaspCollider) ? "radius" : "weight";
+            var component = (Component)Create(type);
+            string number = NumberOf(type);
             // Out of range for this version.
             EditorJsonUtility.FromJsonOverwrite($"{{\"MonoBehaviour\":{{\"dataVersion\":99,\"{number}\":-7}}}}", component);
             var serialized = new SerializedObject(component);
             serialized.FindProperty("m_Enabled").boolValue = false;
             serialized.ApplyModifiedProperties();
             serialized.Update();
-            Assert.IsTrue(component.IsFromNewerVersion);
+            var data = (IVersionedData)component;
+            Assert.Greater(data.DataVersion, data.CurrentDataVersion);
             Assert.AreEqual(99, serialized.FindProperty("dataVersion").intValue);
             Assert.AreEqual(-7f, serialized.FindProperty(number).floatValue);
 
             GameObject copy = Track(UnityEngine.Object.Instantiate(component.gameObject));
             Assert.AreEqual(99, new SerializedObject(copy.GetComponent(type)).FindProperty("dataVersion").intValue);
+        }
+
+        // A field that can't be negative.
+        private static string NumberOf(Type type)
+        {
+            if (type == typeof(YaspChain)) return "teleportSpeed";
+            if (type == typeof(YaspWind)) return "strength";
+            return type == typeof(YaspCollider) || type == typeof(YaspGrabber) ? "radius" : "weight";
         }
 
         private UnityEngine.Object Create(Type type) => typeof(Component).IsAssignableFrom(type)

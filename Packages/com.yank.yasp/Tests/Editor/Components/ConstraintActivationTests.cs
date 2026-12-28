@@ -55,7 +55,43 @@ namespace YanK.Yasp.Editor.Tests.Components
             ConstraintActivation found = ConstraintActivation.Find(constraint);
             Assert.AreEqual(constraint.SourceCount, found.SourceOffsets.Length);
             Apply(found, constraint);
-            SceneDescription scene = SceneDescriptionBuilder.Build(character, new YaspComponent[] { constraint });
+            AssertStays(constraint, hat);
+        }
+
+        // An animation can raise the weights later. The object stays then too, and doesn't jump to its sources.
+        [Test]
+        public void SourcesWithoutWeightKeepTheObjectInPlaceOnceTheyHaveSome([ValueSource(nameof(AllTypes))] Type type, [Values(1, 2)] int count)
+        {
+            Transform character = New("Character"), hat = New("Hat", character);
+            hat.localPosition = new Vector3(0.1f, 0.2f, 0.3f);
+            hat.localRotation = quaternion.EulerXYZ(0.3f, 0.5f, -0.2f);
+            hat.localScale = new Vector3(1f, 2f, 1.5f);
+            var constraint = (YaspConstraint)hat.gameObject.AddComponent(type);
+            for (int i = 0; i < count; i++)
+            {
+                Transform source = New("Source " + i, character);
+                source.localPosition = new Vector3(1f, 2f + i, 3f);
+                source.localRotation = quaternion.RotateX(1f + i);
+                source.localScale = new Vector3(3f, 2f, 1f + i);
+                constraint.Sources.Add(new ConstraintSource(source, 0f) { PositionOffset = Vector3.one, RotationOffsetDegrees = Vector3.one });
+            }
+
+            ConstraintActivation found = ConstraintActivation.Find(constraint);
+            for (int i = 0; i < count; i++) Assert.AreEqual(0f, constraint.Sources[i].Weight, "Only reads:");
+            Apply(found, constraint);
+            for (int i = 0; i < count; i++)
+            {
+                ConstraintSource source = constraint.Sources[i];
+                source.Weight = 1f;
+                constraint.Sources[i] = source;
+            }
+            AssertStays(constraint, hat);
+        }
+
+        // The first frames with what Activate has found.
+        private static void AssertStays(YaspConstraint constraint, Transform hat)
+        {
+            SceneDescription scene = SceneDescriptionBuilder.Build(hat.root, new YaspComponent[] { constraint });
             using var simulation = new SimScene(scene.Simulation);
             for (int i = 0; i < scene.Nodes.Count; i++)
                 if (scene.Simulation.Nodes[i].WorldInput) simulation.SetInputWorld(i, ConstraintActivation.PoseOf(scene.Nodes[i]));

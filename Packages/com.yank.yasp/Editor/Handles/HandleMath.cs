@@ -14,6 +14,19 @@ namespace YanK.Yasp.Editor
             return (float)Math.Round(value, digits);
         }
 
+        // The setting that is this long in the world, where something multiplies it with scale. The precision is in the world too.
+        public static float LengthFor(float length, float scale, float precision) => Tidy(length / scale, precision / scale);
+
+        // How large one meter of the object is in the world, along its longest axis. 1 without an object or without any size, so that something
+        // can always be divided by it.
+        public static float SizeOf(Transform space)
+        {
+            if (space == null) return 1f;
+            Vector3 scale = space.lossyScale;
+            float size = Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z));
+            return size > 0f ? size : 1f;
+        }
+
         // Axes that weren't dragged keep exactly what they had, instead of the noise of turning them into the world and back.
         public static Vector3 Tidy(Vector3 old, Vector3 value, float precision) =>
             new Vector3(TidyAxis(old.x, value.x, precision), TidyAxis(old.y, value.y, precision), TidyAxis(old.z, value.z, precision));

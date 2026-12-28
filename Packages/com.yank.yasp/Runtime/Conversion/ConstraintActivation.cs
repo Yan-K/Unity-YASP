@@ -24,11 +24,13 @@ namespace YanK.Yasp
             SceneDescription scene = SceneDescriptionBuilder.Build(constraint.Subject.root, new YaspComponent[] { constraint });
             if (scene.Constraints.Count == 0) return null;
 
-            // Offsets from before would only be in the way if there is nothing to follow.
+            // Offsets from before would only be in the way if there is nothing to follow. While no source has any weight, all of them count the
+            // same, so that the target also stays in its place when an animation or a script raises the weights later.
             ConstraintDescription description = scene.Simulation.Constraints[0];
             description.Settings.Offset = LocalPose.Identity;
+            bool hasWeight = description.Sources.Exists(source => source.Weight > 0f);
             for (int i = 0; i < description.Sources.Count; i++)
-                description.Sources[i] = new SourceDescription(description.Sources[i].Node, description.Sources[i].Weight);
+                description.Sources[i] = new SourceDescription(description.Sources[i].Node, hasWeight ? description.Sources[i].Weight : 1f);
 
             using var block = new SimBlock(scene.Simulation, constraint.Subject.position);
             for (int i = 0; i < scene.Nodes.Count; i++)

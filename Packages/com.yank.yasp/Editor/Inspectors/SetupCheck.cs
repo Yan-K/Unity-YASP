@@ -87,7 +87,8 @@ namespace YanK.Yasp.Editor
         {
             var check = new SetupCheck(selected);
             check.FindMissingSubjects();
-            foreach (Transform root in check._selected.Select(component => component.transform.root).Distinct().ToList()) check.CheckCharacter(root);
+            check.FindSubjectsElsewhere();
+            foreach (Transform root in check._selected.Select(HomeOf).Distinct().ToList()) check.CheckCharacter(root);
             foreach (YaspCollider collider in FindUnused(check._selected.OfType<YaspCollider>()))
                 check.Add(UiText.UnusedCollider, UiText.UnusedColliderShort, collider);
             return check._hints;
@@ -141,10 +142,30 @@ namespace YanK.Yasp.Editor
             }
         }
 
+        // It works like this, also on purpose. But after copying a component to another character, it often still has the old root.
+        private void FindSubjectsElsewhere()
+        {
+            foreach (YaspComponent component in _selected)
+            {
+                if (component.Subject == null || component.IsFromNewerVersion || HomeOf(component) == component.transform.root) continue;
+                string name = component.Subject.name;
+                Add(UiText.OutsideRoot(name), UiText.OutsideRootShort(name), component, component.Subject);
+            }
+        }
+
+        // The top of the character that the component belongs to. As in the simulation, what it controls counts and not where it is.
+        private static Transform HomeOf(YaspComponent component) => (component.Subject != null ? component.Subject : component.transform).root;
+
+        // Everything on the character, and those of the checked components that control something on it from elsewhere.
+        private YaspComponent[] ComponentsAround(Transform root) =>
+            root.GetComponentsInChildren<YaspComponent>(true).Union(_selected.Where(component => HomeOf(component) == root)).ToArray();
+
         private void CheckCharacter(Transform root)
         {
-            YaspComponent[] components = root.GetComponentsInChildren<YaspComponent>(true);
-            SceneDescription description = SceneDescriptionBuilder.Build(root, components);
+            YaspComponent[] components = ComponentsAround(root);
+            // The others belong to another character. Colliders can stay: a description only has those that something here uses or moves.
+            IEnumerable<YaspComponent> own = components.Where(component => component is YaspCollider || HomeOf(component) == root);
+            SceneDescription description = SceneDescriptionBuilder.Build(root, own);
             foreach (SceneProblem problem in description.Problems)
             {
                 if (problem.Kind == ProblemKind.InvalidPose)
@@ -153,7 +174,7 @@ namespace YanK.Yasp.Editor
                     string name = problem.Object.name;
                     if (controlling.Count > 0) About(Add(UiText.InvalidPose(name), UiText.InvalidPoseShort(name), problem.Object), controlling);
                 }
-                else if (_selected.Contains(problem.Component) || _selected.Contains(problem.Other)) AddProblem(problem, root);
+                else if (_selected.Contains(problem.Component) || _selected.Contains(problem.Other)) AddProblem(problem);
             }
             AddLoops(root, components, description);
             AddMissingRadii(description);
@@ -161,16 +182,10 @@ namespace YanK.Yasp.Editor
             AddJumps(description);
         }
 
-        private void AddProblem(SceneProblem problem, Transform root)
+        private void AddProblem(SceneProblem problem)
         {
             switch (problem.Kind)
             {
-                case ProblemKind.OutsideRoot:
-                    string name = problem.Object.name;
-                    if (problem.Component is YaspConstraint constraint)
-                        AddMoveToSources(Add(UiText.ObjectOutsideRoot(name, root.name), UiText.OutsideRootShort(name, root.name), constraint, problem.Object), constraint);
-                    else Add(UiText.OutsideRoot(name, root.name), UiText.OutsideRootShort(name, root.name), problem.Component, problem.Object);
-                    break;
                 case ProblemKind.NothingToMove:
                     var chain = (YaspChain)problem.Component;
                     if (chain.Ignored.Contains(chain.Subject)) Add(UiText.IgnoredRoot, UiText.IgnoredRootShort, chain);
@@ -245,7 +260,7 @@ namespace YanK.Yasp.Editor
 
         // Itself, and with it those that the driver simulates together because of what follows or touches something in another one. Only
         // looks at others while something does.
-        private static List<SceneRoot> FindLinked(Transform root, YaspComponent[] components)
+        private List<SceneRoot> FindLinked(Transform root, YaspComponent[] components)
         {
             var roots = new List<SceneRoot> { new SceneRoot(root) };
             SceneRoot Get(Transform top)
@@ -259,7 +274,7 @@ namespace YanK.Yasp.Editor
             {
                 // By what they control, which can be in another character than the component.
                 var homes = new HashSet<SceneRoot>();
-                foreach (YaspComponent component in i == 0 ? components : roots[i].Object.GetComponentsInChildren<YaspComponent>(true))
+                foreach (YaspComponent component in i == 0 ? components : ComponentsAround(roots[i].Object))
                 {
                     if (component.Subject == null || component.IsFromNewerVersion) continue;
                     SceneRoot home = Get(component.Subject.root);
@@ -284,12 +299,10 @@ namespace YanK.Yasp.Editor
                 if (constraint.Subject == constraint.transform || ActivationCheck.SourcesOf(constraint).Any()) continue;
                 if (Enumerable.Range(0, constraint.SourceCount).Any(i => YanK.Yasp.Compat.IsMissing(constraint.GetSource(i).Transform))) continue;
                 string name = constraint.Subject.name;
-                AddMoveToSources(Add(UiText.NothingToFollow(name), UiText.NothingToFollowShort, constraint, constraint.Subject), constraint);
+                SetupHint hint = Add(UiText.NothingToFollow(name), UiText.NothingToFollowShort, constraint, constraint.Subject);
+                hint.AddFix(UiText.MoveToSources, UiText.MoveToSourcesTooltip, () => SourcesFix.Apply(constraint));
             }
         }
-
-        private static void AddMoveToSources(SetupHint hint, YaspConstraint constraint) =>
-            hint.AddFix(UiText.MoveToSources, UiText.MoveToSourcesTooltip, () => SourcesFix.Apply(constraint));
 
         // In Play Mode everything is where the constraints have already put it.
         private void AddJumps(SceneDescription description)
@@ -311,7 +324,9 @@ namespace YanK.Yasp.Editor
         private IEnumerable<YaspConstraint> SelectedConstraints(SceneDescription description) =>
             description.Constraints.Select(constraint => constraint.Component).Where(constraint => _selected.Contains(constraint));
 
-        // Spheres and capsules only stop bones that have a radius. Planes stop the others too.
+        // Whether it only stops bones that have a radius. Planes and Keep Inside stop the others too.
+        private static bool NeedsRadius(YaspCollider collider) => collider.Shape != ColliderShape.Plane && !collider.KeepInside;
+
         private void AddMissingRadii(SceneDescription description)
         {
             for (int i = 0; i < description.Chains.Count; i++)
@@ -320,7 +335,7 @@ namespace YanK.Yasp.Editor
                 // With animated settings, the radius can come from an animation.
                 if (!_selected.Contains(chain) || chain.SettingsAreAnimated) continue;
                 ChainDescription bones = description.Simulation.Chains[i];
-                bool isInList = bones.Colliders.Any(collider => description.Colliders[collider].Shape != ColliderShape.Plane);
+                bool isInList = bones.Colliders.Any(collider => NeedsRadius(description.Colliders[collider]));
 
                 CurvePosition[] places = description.Chains[i].CurvePositions;
                 if (HasRadius(chain.Radius, places)) continue;
@@ -334,7 +349,7 @@ namespace YanK.Yasp.Editor
             }
         }
 
-        // Whether the chain could collide with one now that isn't a plane. That can be one of another character. Files have no scene, so
+        // Whether the chain could collide with one now that needs a radius. That can be one of another character. Files have no scene, so
         // only what is in the same one counts there.
         private bool HasGlobal(YaspChain chain)
         {
@@ -348,7 +363,7 @@ namespace YanK.Yasp.Editor
                 foreach (GameObject top in TopsAround(chain.transform))
                 {
                     globals.AddRange(top.GetComponentsInChildren<YaspCollider>(true)
-                        .Where(collider => collider.IsGlobal && (isFile ? collider.enabled : collider.IsRunning) && collider.Shape != ColliderShape.Plane));
+                        .Where(collider => collider.IsGlobal && (isFile ? collider.enabled : collider.IsRunning) && NeedsRadius(collider)));
                     _globals[top] = globals;
                 }
             }

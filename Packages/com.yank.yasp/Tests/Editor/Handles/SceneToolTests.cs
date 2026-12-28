@@ -146,10 +146,16 @@ namespace YanK.Yasp.Editor.Tests.SceneHandles
             Assert.AreEqual(_chain.gameObject, Selection.activeGameObject);
         }
 
-        // The first bone, whose radius dot is on its right. With This bone, the other joints keep their radius.
+        // The first bone, whose radius dot is on its right. With This bone, the other joints keep their radius. Armatures often have a scale
+        // of 100, and everything looks the same then.
         [UnityTest]
-        public IEnumerator DraggingTheRadiusChangesWhatTheOptionSays([Values] bool thisBone)
+        public IEnumerator DraggingTheRadiusChangesWhatTheOptionSays([Values] bool thisBone, [Values(1f, 100f)] float scale)
         {
+            Transform character = _chain.transform.root;
+            foreach (Transform part in character.GetComponentsInChildren<Transform>().Where(part => part != character)) part.localPosition /= scale;
+            character.localScale = new Vector3(scale, scale, scale);
+            float radius = 0.1f / scale;
+            _chain.Radius = radius;
             ToolOptions.DragTarget = thisBone ? DragTarget.ThisBone : DragTarget.Value;
             yield return Open(_chain.gameObject, typeof(EditTool));
             Vector3 joint = _chain.transform.position;
@@ -163,11 +169,11 @@ namespace YanK.Yasp.Editor.Tests.SceneHandles
             SceneView.duringSceneGui -= Find;
             yield return Drag(joint + Vector3.right * (0.1f + gap), Vector3.right);
             Assert.AreEqual(thisBone, _chain.Radius.UseCurve);
-            Assert.Greater(_chain.Radius.Evaluate(0f), 0.12f);
-            Assert.AreEqual(thisBone ? 0.1f : _chain.Radius.Evaluate(0f), _chain.Radius.Evaluate(1f), 1e-5f);
+            Assert.Greater(_chain.Radius.Evaluate(0f) * scale, 0.12f);
+            Assert.AreEqual(thisBone ? radius : _chain.Radius.Evaluate(0f), _chain.Radius.Evaluate(1f), 1e-4f * radius);
             Undo.PerformUndo();
             Assert.IsFalse(_chain.Radius.UseCurve);
-            Assert.AreEqual(0.1f, _chain.Radius.Value);
+            Assert.AreEqual(radius, _chain.Radius.Value);
         }
 
         private IEnumerator Open(GameObject selected, Type tool)

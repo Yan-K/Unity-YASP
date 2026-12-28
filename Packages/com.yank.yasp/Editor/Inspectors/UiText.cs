@@ -254,12 +254,8 @@ namespace YanK.Yasp.Editor
         public static string SmoothedOver(string name) =>
             $"Two constraints control “{name}” and the lower one has Smoothing, so it stops between the two. Remove one of them.";
 
-        public static string OutsideRoot(string name, string root) =>
-            $"“{name}” isn't part of “{root}”, so nothing happens. Put this component on the same character.";
-
-        // The same for the constrained object. Most likely it is what should be followed.
-        public static string ObjectOutsideRoot(string name, string root) =>
-            $"“{name}” isn't part of “{root}”, so nothing happens. To follow it, move it to Sources.";
+        // The root or constrained object. It works, so this only says what may not be meant, such as after copying a component.
+        public static string OutsideRoot(string name) => $"“{name}” is part of another character.";
 
         public static string NothingToFollow(string name) =>
             $"“{name}” moves, but there is nothing to follow. To follow it, move it to Sources.";
@@ -300,7 +296,7 @@ namespace YanK.Yasp.Editor
 
         public static string SmoothedOverShort(string name) => $"Two constraints control “{name}”";
 
-        public static string OutsideRootShort(string name, string root) => $"“{name}” isn't part of “{root}”";
+        public static string OutsideRootShort(string name) => $"“{name}” is part of another character";
 
         public static string InvalidPoseShort(string name) => $"“{name}” has values that aren't numbers";
 

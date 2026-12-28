@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
@@ -37,28 +38,28 @@ namespace YanK.Yasp
 
         private List<YaspWind> _list;
 
-        /// <summary>Whether a newer version of YASP saved this component. It does nothing then.</summary>
+        /// <summary>Whether a newer version of YASP saved this component. It does nothing then, and can't be changed.</summary>
         public bool IsFromNewerVersion => dataVersion > kDataVersion;
 
         /// <summary>How far the wind takes the bones toward where it blows, from 0 to 1. Like gravity this is a part of the way, not a force.</summary>
         public float Strength
         {
             get => strength;
-            set => strength = SettingRange.Limit(value, 0f, 1f);
+            set => Set(ref strength, SettingRange.Limit(value, 0f, 1f));
         }
 
         /// <summary>From 0 to 1: how much of <see cref="Strength"/> comes and goes in gusts, which also turn the wind a little.</summary>
         public float Turbulence
         {
             get => turbulence;
-            set => turbulence = SettingRange.Limit(value, 0f, 1f);
+            set => Set(ref turbulence, SettingRange.Limit(value, 0f, 1f));
         }
 
         /// <summary>About how many gusts go by in a second. 0: they stay where they are.</summary>
         public float GustSpeed
         {
             get => gustSpeed;
-            set => gustSpeed = SettingRange.Limit(value, 0f);
+            set => Set(ref gustSpeed, SettingRange.Limit(value, 0f));
         }
 
         /// <summary>
@@ -68,7 +69,7 @@ namespace YanK.Yasp
         public float Range
         {
             get => range;
-            set => range = SettingRange.Limit(value, 0f);
+            set => Set(ref range, SettingRange.Limit(value, 0f));
         }
 
         // Whether it blows at all now.
@@ -102,13 +103,20 @@ namespace YanK.Yasp
             _list = null;
         }
 
+        private void Set(ref float field, float value)
+        {
+            if (IsFromNewerVersion) throw new InvalidOperationException($"{name} was saved by a newer version of YASP, so it can't be changed.");
+            field = value;
+        }
+
         private void OnValidate()
         {
+            Edits++;
+            if (IsFromNewerVersion) return;
             strength = SettingRange.Limit(strength, 0f, 1f);
             turbulence = SettingRange.Limit(turbulence, 0f, 1f);
             gustSpeed = SettingRange.Limit(gustSpeed, 0f);
             range = SettingRange.Limit(range, 0f);
-            Edits++;
         }
     }
 }

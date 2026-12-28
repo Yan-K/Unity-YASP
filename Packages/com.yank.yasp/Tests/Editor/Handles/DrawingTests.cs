@@ -183,6 +183,12 @@ namespace YanK.Yasp.Editor.Tests.SceneHandles
         [TestCase(0.123456f, float.NaN, ExpectedResult = 0.123456f)]
         public float ValuesHaveOnlyTheDigitsThatCanBeSeen(float value, float precision) => HandleMath.Tidy(value, precision);
 
+        // The bones multiply the setting, often by 100 with the armature of a model. The first one is as without any scale.
+        [TestCase(0.0314159f, 1f, 0.0015f, ExpectedResult = 0.031f)]
+        [TestCase(0.0314159f, 100f, 0.0015f, ExpectedResult = 0.00031f)]
+        [TestCase(0.0314159f, 0.01f, 0.0015f, ExpectedResult = 3.1f)]
+        public float LengthsAreAsPreciseAtAnyScale(float length, float scale, float precision) => HandleMath.LengthFor(length, scale, precision);
+
         [Test]
         public void AxesThatWereNotDraggedKeepEveryDigit()
         {

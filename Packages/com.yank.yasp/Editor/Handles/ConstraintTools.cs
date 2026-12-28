@@ -54,7 +54,9 @@ namespace YanK.Yasp.Editor
             Vector3 dragged = Handles.PositionHandle(position, Tools.pivotRotation == PivotRotation.Local ? constraint.Subject.rotation : Quaternion.identity);
             if (!EditorGUI.EndChangeCheck()) return false;
             Vector3 old = constraint.PositionOffset;
-            Write(constraint, "positionOffset", HandleMath.Tidy(old, ConstraintOffsets.OffsetFor(constraint, dragged), Precision(position)));
+            // The offset is in the space of the parent.
+            float precision = Precision(position) / HandleMath.SizeOf(constraint.Subject.parent);
+            Write(constraint, "positionOffset", HandleMath.Tidy(old, ConstraintOffsets.OffsetFor(constraint, dragged), precision));
             return false;
         }
     }

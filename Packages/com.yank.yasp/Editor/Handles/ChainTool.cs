@@ -84,10 +84,10 @@ namespace YanK.Yasp.Editor
                 if (!DragLength(position, across * side, Palette.Bone, ref radius)) continue;
                 if (isKey)
                 {
-                    float result = HandleMath.Tidy(radius / scale, Precision(position) / scale);
+                    float result = HandleMath.LengthFor(radius, scale, Precision(position));
                     WriteKey(chain, "settings.radius", chain.Radius, Places(shape, true), shape.CurvePositions[bone].Joint, result);
                 }
-                else Write(chain, "settings.radius.value", HandleMath.Tidy(radius / curve, Precision(position)));
+                else Write(chain, "settings.radius.value", HandleMath.LengthFor(radius, curve, Precision(position)));
             }
         }
 

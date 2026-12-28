@@ -38,6 +38,25 @@ namespace YanK.Yasp.Editor.Tests.Components
             YaspSettings settings = Track(ScriptableObject.CreateInstance<YaspSettings>());
             MakeNewer(settings);
             Assert.Throws<InvalidOperationException>(() => settings.MaxStepsPerFrame = 1);
+
+            // These aren't a YaspComponent.
+            YaspWind wind = New("Wind").gameObject.AddComponent<YaspWind>();
+            MakeNewer(wind);
+            Assert.Throws<InvalidOperationException>(() => wind.Strength = 1f);
+            Assert.Throws<InvalidOperationException>(() => wind.Turbulence = 1f);
+            Assert.Throws<InvalidOperationException>(() => wind.GustSpeed = 2f);
+            Assert.Throws<InvalidOperationException>(() => wind.Range = 2f);
+            Assert.AreEqual((0.3f, 0.5f, 1f, 0f), (wind.Strength, wind.Turbulence, wind.GustSpeed, wind.Range));
+
+            YaspGrabber grabber = New("Grabber").gameObject.AddComponent<YaspGrabber>();
+            grabber.Grabbing = true;
+            MakeNewer(grabber);
+            Assert.Throws<InvalidOperationException>(() => grabber.Radius = 1f);
+            Assert.Throws<InvalidOperationException>(() => grabber.Grabbing = false);
+            Assert.Throws<InvalidOperationException>(grabber.Grab);
+            Assert.Throws<InvalidOperationException>(grabber.Release);
+            Assert.Throws<InvalidOperationException>(grabber.ReleaseAndPose);
+            Assert.AreEqual((0.1f, true), (grabber.Radius, grabber.Grabbing));
         }
 
         // A chain only gets a copy of what a preset has, so a preset of another version can be used and changed like any other.

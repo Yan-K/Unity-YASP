@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.Animations;
 
@@ -34,14 +35,18 @@ namespace YanK.Yasp
         private bool _wasGrabbing;
         private bool _poses;
 
-        /// <summary>Whether a newer version of YASP saved this component. It does nothing then.</summary>
+        /// <summary>Whether a newer version of YASP saved this component. It does nothing then, and can't be changed.</summary>
         public bool IsFromNewerVersion => dataVersion > kDataVersion;
 
         /// <summary>How far from this object the surface of a bone can be when it grabs, in meters in the world.</summary>
         public float Radius
         {
             get => radius;
-            set => radius = SettingRange.Limit(value, 0f);
+            set
+            {
+                CheckVersion();
+                radius = SettingRange.Limit(value, 0f);
+            }
         }
 
         /// <summary>Holds the closest bone while this is on. Switching it on grabs at the next simulation, switching it off lets go.</summary>
@@ -50,6 +55,7 @@ namespace YanK.Yasp
             get => grabbing;
             set
             {
+                CheckVersion();
                 grabbing = value;
                 _poses = false;
             }
@@ -67,6 +73,7 @@ namespace YanK.Yasp
         /// <summary>Switches <see cref="Grabbing"/> off, and the bones keep their shape: see <see cref="ChainGrab.ReleaseAndPose"/>.</summary>
         public void ReleaseAndPose()
         {
+            CheckVersion();
             grabbing = false;
             _poses = true;
         }
@@ -94,7 +101,16 @@ namespace YanK.Yasp
             _hands = null;
         }
 
-        private void OnValidate() => radius = SettingRange.Limit(radius, 0f);
+        private void OnValidate()
+        {
+            if (!IsFromNewerVersion) radius = SettingRange.Limit(radius, 0f);
+        }
+
+        // For everything that changes a setting.
+        private void CheckVersion()
+        {
+            if (IsFromNewerVersion) throw new InvalidOperationException($"{name} was saved by a newer version of YASP, so it can't be changed.");
+        }
 
         void IHand.Prepare(Hands hands)
         {

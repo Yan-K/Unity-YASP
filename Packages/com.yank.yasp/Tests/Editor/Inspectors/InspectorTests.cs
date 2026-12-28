@@ -598,12 +598,11 @@ namespace YanK.Yasp.Editor.Tests.Inspectors
                 (UiText.IgnoredRoot, UiText.IgnoredRootShort), (UiText.NoRadius, UiText.NoRadiusShort),
                 (UiText.NoRadiusForGlobals, UiText.NoRadiusForGlobalsShort), (UiText.Loop, UiText.LoopShort), (UiText.OwnLoop, UiText.OwnLoopShort),
                 (UiText.UnusedCollider, UiText.UnusedColliderShort), (UiText.SharedObject(name), UiText.SharedObjectShort(name)),
-                (UiText.SmoothedOver(name), UiText.SmoothedOverShort(name)), (UiText.OutsideRoot(name, "Body"), UiText.OutsideRootShort(name, "Body")),
+                (UiText.SmoothedOver(name), UiText.SmoothedOverShort(name)), (UiText.OutsideRoot(name), UiText.OutsideRootShort(name)),
                 (UiText.InvalidPose(name), UiText.InvalidPoseShort(name)), (UiText.MissingParameter(name), UiText.MissingParameterShort(name)),
                 (UiText.MissingBool(name), UiText.MissingParameterShort(name)), (UiText.NotAFloat(name), UiText.NotAFloatShort(name)),
                 (UiText.NotABool(name), UiText.NotABoolShort(name)),
-                (UiText.NotActivated, UiText.NotActivatedShort), (UiText.NothingToFollow(name), UiText.NothingToFollowShort),
-                (UiText.ObjectOutsideRoot(name, "Body"), UiText.OutsideRootShort(name, "Body"))
+                (UiText.NotActivated, UiText.NotActivatedShort), (UiText.NothingToFollow(name), UiText.NothingToFollowShort)
             };
             foreach ((string full, string shortText) in pairs)
             {
