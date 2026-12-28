@@ -7,6 +7,9 @@ namespace YanK.Yasp.Core
         // The next frame starts from its input pose. Also the state of a new chain.
         Reset,
 
+        // The same, but the joints start from the pose in JointHistory.Output, and gravity from where it was: see SimBlock.ResumeChain.
+        Resume,
+
         // The next frame goes on with the shape and the swing that the chain has now, wherever its parent is then.
         ComeAlong,
 
@@ -64,6 +67,9 @@ namespace YanK.Yasp.Core
 
         public BaseState BaseState;
 
+        // The next frame is a new start, so nothing that the chain remembers of the world counts until then.
+        public readonly bool Starts => State == ClockState.Reset || State == ClockState.Resume;
+
         // For another origin of the block. Every position in here that is relative to it has to be moved.
         public void Shift(float3 shift)
         {
@@ -74,7 +80,7 @@ namespace YanK.Yasp.Core
 
         public void ChangeRoot()
         {
-            if (State != ClockState.Reset && State != ClockState.Paused) State = ClockState.NewRoot;
+            if (!Starts && State != ClockState.Paused) State = ClockState.NewRoot;
         }
 
         // One that starts again in the next frame is there anyway, and one that is paused comes along when it goes on. A new root comes along

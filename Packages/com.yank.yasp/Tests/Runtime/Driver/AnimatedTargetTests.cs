@@ -234,8 +234,8 @@ namespace YanK.Yasp.Tests.Driver
             }
         }
 
-        // The bones hang straight from the target, so they don't swing. Switching the chain on takes new rest poses from the scene, but what the
-        // constraint wrote there is still not an animated pose.
+        // The bones hang straight from the target, so they don't swing. Switching the chain on looks for bones that something has moved meanwhile,
+        // but what the constraint wrote there is still not an animated pose.
         [Test]
         public void OnABoneOfAChain([Values] bool bonesAreAnimated, [Values("Nothing", "Chain", "Both", "Object")] string switched)
         {

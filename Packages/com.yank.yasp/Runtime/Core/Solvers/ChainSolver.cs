@@ -72,12 +72,15 @@ namespace YanK.Yasp.Core
         public void Restart(ref SimData data, int chain)
         {
             ChainRecord record = data.Chains[chain];
+
+            // Not from the pose that it goes on from: that would count as upright from now on, and gravity would pull the bones further.
+            bool keepsDown = data.Clocks[chain].State == ClockState.Resume;
             for (int i = record.FirstJoint; i < record.FirstJoint + record.JointCount; i++)
             {
                 int node = data.Joints[i].Node;
                 WorldPose world = data.World[node];
                 float3 bone = math.mul(world.Linear, FindEnd(data, data.Joints[i]));
-                var state = new JointState { StartDown = FindDown(world) };
+                var state = new JointState { StartDown = keepsDown ? data.States[i].StartDown : FindDown(world) };
                 PutBack(ref state, world.Position, bone, math.length(bone));
                 data.States[i] = state;
             }
@@ -343,7 +346,7 @@ namespace YanK.Yasp.Core
 
         // Where down is for a joint that is like this in the world, for JointState.StartDown. WorldToLocal.Direction would also take the
         // scale out.
-        private static float3 FindDown(in WorldPose joint) => joint.Mirror * math.rotate(math.conjugate(joint.Rotation), math.down());
+        internal static float3 FindDown(in WorldPose joint) => joint.Mirror * math.rotate(math.conjugate(joint.Rotation), math.down());
 
         // No movement, and not stretched. Also the rest pose of a bone without a length, which has no direction to follow.
         private static void PutBack(ref JointState state, float3 start, float3 bone, float length)

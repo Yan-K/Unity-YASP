@@ -26,7 +26,7 @@ namespace YanK.Yasp.Core
             {
                 ChainRecord record = data.Chains[chain];
                 if (!record.Active) continue;
-                bool isRunning = data.Clocks[chain].State != ClockState.Reset;
+                bool isRunning = !data.Clocks[chain].Starts;
                 for (int i = record.FirstJoint; i < record.FirstJoint + record.JointCount; i++)
                 {
                     int node = data.Joints[i].Node;
@@ -58,12 +58,31 @@ namespace YanK.Yasp.Core
         public static void StartTogether(ref SimData data, in Island island)
         {
             int end = island.FirstTask + island.TaskCount;
+            bool resumes = false;
             for (int i = island.FirstTask; i < end; i++)
-                if (IsActiveChain(data, data.Tasks[i]) && data.Clocks[data.Tasks[i].Index].State != ClockState.Reset) return;
+            {
+                if (!IsActiveChain(data, data.Tasks[i])) continue;
+                ChainClock clock = data.Clocks[data.Tasks[i].Index];
+                if (!clock.Starts) return;
+                resumes |= clock.State == ClockState.Resume;
+            }
 
             var solver = new ChainSolver();
+            if (!resumes)
+            {
+                for (int i = island.FirstTask; i < end; i++)
+                    if (IsActiveChain(data, data.Tasks[i])) Start(ref data, data.Tasks[i].Index, ref solver);
+                return;
+            }
+
+            // Chains can share bones, so each one takes its input before any has the pose that it goes on from. Then all of them stay in
+            // that until the last one has started, or those that hang from another one would be pulled from where its rest pose is.
             for (int i = island.FirstTask; i < end; i++)
-                if (IsActiveChain(data, data.Tasks[i])) Start(ref data, data.Tasks[i].Index, ref solver);
+                if (IsActiveChain(data, data.Tasks[i])) TakeStart(ref data, data.Tasks[i].Index);
+            for (int i = island.FirstTask; i < end; i++)
+                if (IsActiveChain(data, data.Tasks[i])) StartFrom(ref data, data.Tasks[i].Index, ref solver);
+            for (int i = island.FirstTask; i < end; i++)
+                if (IsActiveChain(data, data.Tasks[i])) PutInputBack(ref data, data.Chains[data.Tasks[i].Index]);
         }
 
         public static void Run<T>(ref SimData data, int chain, float deltaTime, ref T solver) where T : struct, IChainSolver
@@ -71,13 +90,14 @@ namespace YanK.Yasp.Core
             ChainRecord record = data.Chains[chain];
             int root = data.Joints[record.FirstJoint].Node;
             ClockState state = data.Clocks[chain].State;
+            bool starts = data.Clocks[chain].Starts;
             if (record.Paused)
             {
-                if (state == ClockState.Reset) Start(ref data, chain, ref solver);
+                if (starts) Start(ref data, chain, ref solver);
                 Hold(ref data, chain, record);
                 return;
             }
-            if (state == ClockState.Reset) Start(ref data, chain, ref solver);
+            if (starts) Start(ref data, chain, ref solver);
             else if (state == ClockState.Paused)
             {
                 ComeAlong(ref data, chain, ref solver);
@@ -134,19 +154,57 @@ namespace YanK.Yasp.Core
 
         private static void Start<T>(ref SimData data, int chain, ref T solver) where T : struct, IChainSolver
         {
+            bool isElsewhere = data.Poses.Length > 0 || data.Clocks[chain].State == ClockState.Resume;
+            TakeStart(ref data, chain);
+            StartFrom(ref data, chain, ref solver);
+            if (isElsewhere) PutInputBack(ref data, data.Chains[chain]);
+        }
+
+        // While every joint is still in its input pose.
+        private static void TakeStart(ref SimData data, int chain)
+        {
+            ChainRecord record = data.Chains[chain];
+            TakeInput(ref data, record);
+            if (data.Clocks[chain].State == ClockState.Resume) FindMissingDown(ref data, record);
+        }
+
+        // Joints that something has turned meanwhile rest in another pose than before, and so does everything below them. Down is where it is
+        // in that one.
+        private static void FindMissingDown(ref SimData data, in ChainRecord record)
+        {
+            // Parents come before their children.
+            for (int i = record.FirstJoint + 1; i < record.FirstJoint + record.JointCount; i++)
+            {
+                if (math.any(data.States[data.Joints[i].Parent].StartDown != 0f)) continue;
+                JointState state = data.States[i];
+                state.StartDown = float3.zero;
+                data.States[i] = state;
+            }
+            for (int i = record.FirstJoint; i < record.FirstJoint + record.JointCount; i++)
+            {
+                JointState state = data.States[i];
+                if (math.any(state.StartDown != 0f)) continue;
+                state.StartDown = ChainSolver.FindDown(data.World[data.Joints[i].Node]);
+                data.States[i] = state;
+            }
+        }
+
+        // OutputLocal is the input again, as Run can take it once more in this frame.
+        private static void PutInputBack(ref SimData data, in ChainRecord record)
+        {
+            for (int i = record.FirstJoint; i < record.FirstJoint + record.JointCount; i++) data.OutputLocal[data.Joints[i].Node] = data.History[i].Input;
+            Hierarchy.UpdateBranch(ref data, data.Joints[record.FirstJoint].Node);
+        }
+
+        // Leaves the pose that the chain starts from in OutputLocal.
+        private static void StartFrom<T>(ref SimData data, int chain, ref T solver) where T : struct, IChainSolver
+        {
             ChainRecord record = data.Chains[chain];
             int root = data.Joints[record.FirstJoint].Node;
-            TakeInput(ref data, record);
-            Forget(ref data, record);
+            Forget(ref data, record, data.Clocks[chain].State == ClockState.Resume);
             Hierarchy.UpdateBranch(ref data, root);
             solver.Restart(ref data, chain);
 
-            // OutputLocal is the input again, as Run can take it once more in this frame.
-            if (data.Poses.Length > 0)
-            {
-                for (int i = record.FirstJoint; i < record.FirstJoint + record.JointCount; i++) data.OutputLocal[data.Joints[i].Node] = data.History[i].Input;
-                Hierarchy.UpdateBranch(ref data, root);
-            }
             // Only the wind, Settle and the movement base go on.
             ChainClock clock = data.Clocks[chain];
             clock.Remainder = 0f;
@@ -282,16 +340,19 @@ namespace YanK.Yasp.Core
             }
         }
 
-        // Leaves the pose to start from in OutputLocal. Posed joints start in their pose (JointPose), but only for Restart: see Start.
-        private static void Forget(ref SimData data, in ChainRecord record)
+        // Leaves the pose to start from in OutputLocal. Posed joints start in their pose (JointPose), but only for Restart: see Start. What is
+        // known of the pose to go on from already has that in it.
+        private static void Forget(ref SimData data, in ChainRecord record, bool resumes)
         {
             bool hasPoses = data.Poses.Length > 0;
             for (int i = record.FirstJoint; i < record.FirstJoint + record.JointCount; i++)
             {
                 JointHistory history = data.History[i];
+                PoseParts known = resumes ? KnownParts(data, record, i) : PoseParts.None;
                 history.StepInput = history.Input;
-                history.Output = history.Input;
-                if (hasPoses && JointPose.IsPosed(data.Poses[i])) history.Output.Rotation = JointPose.Apply(history.Input.Rotation, data.Poses[i]);
+                history.Output = history.Input.With(history.Output, known);
+                if (hasPoses && JointPose.IsPosed(data.Poses[i]) && (known & PoseParts.Rotation) == 0)
+                    history.Output.Rotation = JointPose.Apply(history.Input.Rotation, data.Poses[i]);
                 history.StepRotation = history.Output.Rotation;
                 data.OutputLocal[data.Joints[i].Node] = history.Output;
                 data.History[i] = history;
@@ -304,6 +365,19 @@ namespace YanK.Yasp.Core
                 grab.HasPose = false;
                 data.Grabs[i] = grab;
             }
+        }
+
+        // Of the pose to go on from. A chain that hasn't run yet has no rotations at all. The chain never moves its first joint, what a constraint
+        // controls is where that puts it, and nobody can see where an end without an object was.
+        private static PoseParts KnownParts(in SimData data, in ChainRecord record, int joint)
+        {
+            NodeRecord node = data.Nodes[data.Joints[joint].Node];
+            LocalPose pose = data.History[joint].Output;
+            if (node.Has(NodeFlags.Virtual) || math.all(pose.Rotation.value == 0f)) return PoseParts.None;
+            var known = PoseParts.None;
+            if (joint != record.FirstJoint && math.all(math.isfinite(pose.Position))) known |= PoseParts.Position;
+            if (math.all(math.isfinite(pose.Rotation.value))) known |= PoseParts.Rotation;
+            return known & ~node.Constrained;
         }
 
         private static void Step<T>(ref SimData data, int chain, in ChainRecord record, in ChainStep step, ref T solver) where T : struct, IChainSolver

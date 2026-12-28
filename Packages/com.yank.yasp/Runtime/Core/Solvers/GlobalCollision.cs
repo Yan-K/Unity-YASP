@@ -56,7 +56,7 @@ namespace YanK.Yasp.Core
             {
                 ChainRecord chain = data.Chains[i];
                 if (!chain.Active || !globals.Reach[i].IsOn) continue;
-                bool isRunning = data.Clocks[i].State != ClockState.Reset;
+                bool isRunning = !data.Clocks[i].Starts;
                 for (int joint = chain.FirstJoint; joint < chain.FirstJoint + chain.JointCount; joint++)
                 {
                     Include(data.World[data.Joints[joint].Node].Position, ref lower, ref upper);

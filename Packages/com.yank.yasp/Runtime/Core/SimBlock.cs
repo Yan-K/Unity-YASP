@@ -187,6 +187,40 @@ namespace YanK.Yasp.Core
             _data.Clocks[chain] = clock;
         }
 
+        // The same, but the joints start from the pose that SetResumePose gave them, or else from the one that they were shown in last. So a chain
+        // that is switched on again swings back to its input pose from where it stopped, without any speed. After SetChainActive, which restarts it.
+        public void ResumeChain(int chain)
+        {
+            Complete();
+            ChainClock clock = _data.Clocks[chain];
+            clock.State = ClockState.Resume;
+            _data.Clocks[chain] = clock;
+        }
+
+        // Before ResumeChain: the local pose that a joint is shown in now. Joint: its place in ChainDescription.Nodes. A position or rotation with
+        // NaN isn't known, and starts from the input pose. So does the scale, which chains never change. Without its rotation, the joint and
+        // everything below it also have a new rest pose, as gravity sees it: see JointState.StartDown.
+        public void SetResumePose(int chain, int joint, in LocalPose shown)
+        {
+            Complete();
+            ChainRecord record = _data.Chains[chain];
+            if (joint < 0 || joint >= record.JointCount) throw new ArgumentOutOfRangeException(nameof(joint));
+            int index = _jointIndices[record.FirstJoint + joint];
+            JointHistory history = _data.History[index];
+            history.Output = shown;
+
+            // Normalizing NaN would make it the identity.
+            if (math.all(math.isfinite(shown.Rotation.value))) history.Output.Rotation = math.normalizesafe(shown.Rotation, quaternion.identity);
+            else
+            {
+                history.Output.Rotation = new quaternion(float.NaN, float.NaN, float.NaN, float.NaN);
+                JointState state = _data.States[index];
+                state.StartDown = float3.zero;
+                _data.States[index] = state;
+            }
+            _data.History[index] = history;
+        }
+
         // The pose that chains without ChainMotion.BonesAreAnimated swing around. Those that are running just go there. To start
         // from it, as a chain does that is switched on again (events.md, E2), it also needs RestartChain or SetChainActive.
         public void SetRestLocal(int node, in LocalPose pose)
@@ -223,7 +257,8 @@ namespace YanK.Yasp.Core
 
         // A paused chain is still switched on, but it doesn't move: from the next frame on its joints keep the local pose that they were
         // shown in last, and nothing is worked out for it. When it goes on, it keeps its shape and starts without any speed, wherever it is
-        // then. Constraints, colliders and the other chains go on as before. A chain that starts while it is paused shows its input pose.
+        // then. Constraints, colliders and the other chains go on as before. A chain that starts while it is paused shows the pose that it starts
+        // from.
         public void SetChainPaused(int chain, bool paused)
         {
             Complete();
@@ -336,6 +371,24 @@ namespace YanK.Yasp.Core
                 _data.States[index] = state;
             }
             ContinueGrabs(chain, other, otherChain, sameNode);
+        }
+
+        // The same for one that is switched off in at least one of the blocks. It starts again anyway, but ResumeChain needs to know where down was.
+        public void ContinueStoppedChain(int chain, SimBlock other, int otherChain, int[] sameNode)
+        {
+            Complete();
+            other.Complete();
+            ChainRecord record = _data.Chains[chain];
+            ChainRecord otherRecord = other._data.Chains[otherChain];
+            for (int i = 0; i < record.JointCount; i++)
+            {
+                int index = record.FirstJoint + i;
+                int same = FindSameJoint(index, i, other, otherRecord, sameNode);
+                if (same < 0) continue;
+                JointState state = _data.States[index];
+                state.StartDown = other._data.States[same].StartDown;
+                _data.States[index] = state;
+            }
         }
 
         // Where a node was in the last frame, but with the input poses of the bones that a chain moved: below the first object above that

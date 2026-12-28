@@ -81,7 +81,8 @@ namespace YanK.Yasp.Tests.Driver
             Assert.AreSame(block, Driver.FindBlock(off), "Nothing had to be built again.");
         }
 
-        // events.md, E2. Whatever shape the bones were left in is the one they swing around from then on.
+        // Wherever something has put the bones while the chain was off is where they rest from then on. SwitchingTests has those that nothing has
+        // moved.
         [Test]
         public void SwitchingOnAgainTakesTheRestPose([Values] bool wholeObject, [Values] bool withinAFrame)
         {
@@ -115,9 +116,9 @@ namespace YanK.Yasp.Tests.Driver
             AssertSame(Turned(40f), character.Hair[1].localRotation, "Reset after a rebuild:");
         }
 
-        // What the simulation left in the scene is the pose to start from, and not the last animation from before that.
+        // What the simulation left in the scene isn't an animation, so the bones go back to the last one from before that.
         [Test]
-        public void SwitchingOnAgainForgetsTheAnimatedPose()
+        public void SwitchingOnAgainKeepsTheAnimatedPose()
         {
             Character character = NewCharacter();
             character.Chain.BonesAreAnimated = true;
@@ -129,11 +130,10 @@ namespace YanK.Yasp.Tests.Driver
 
             Switch(character, false, false);
             YaspSimulation.Simulate(kStep);
-            Quaternion shape = character.Hair[1].localRotation;
             character.Chain.BonesAreAnimated = true;
             Switch(character, false, true);
             YaspSimulation.Simulate(kStep);
-            AssertSame(shape, Input(character.Chain, character.Hair[1]).Rotation);
+            AssertSame(Turned(40f), Input(character.Chain, character.Hair[1]).Rotation);
         }
 
         [Test]

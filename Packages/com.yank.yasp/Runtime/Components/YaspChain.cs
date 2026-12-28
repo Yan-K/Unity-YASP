@@ -7,8 +7,8 @@ namespace YanK.Yasp
 {
     /// <summary>Makes a bone and everything below it sway, such as hair, a skirt or a tail.</summary>
     /// <remarks>
-    /// The rest pose is the one that the bones have when the chain is switched on, each time. Once an Animator has moved them, that is
-    /// the animated pose. So add chains before that, or while the bones are in the pose that they should swing around.
+    /// The rest pose is the one that the bones have when the chain is switched on for the first time. Once an Animator has moved them, that
+    /// is the animated pose. So add chains before that, or while the bones are in the pose that they should swing around.
     /// </remarks>
     [AddComponentMenu("YASP/YASP Chain")]
     public sealed class YaspChain : YaspComponent
@@ -44,7 +44,7 @@ namespace YanK.Yasp
         [SerializeField, NotKeyable, Tooltip("Read the settings again every frame, for animations that change them")]
         private bool settingsAreAnimated;
 
-        [SerializeField, NotKeyable, Tooltip("Put bones back into their rest pose when this is switched off")]
+        [SerializeField, NotKeyable, Tooltip("Put bones back into their rest pose when this is switched off. Off: they stop where they are, and swing back when it is switched on again")]
         private bool resetOnDisable;
 
         [SerializeField, NotKeyable, Tooltip("The bones come along when something above them teleports, and nothing swings because of it")]
@@ -307,9 +307,13 @@ namespace YanK.Yasp
         }
 
         /// <summary>
-        /// Whether bones go back to their rest pose when this component or its object is switched off. If not, they keep their shape,
-        /// and that is their rest pose when it is switched on again.
+        /// Whether bones go back to their rest pose when this component or its object is switched off. If not, they stop where they are, and
+        /// swing back from there to the same rest pose when it is switched on again.
         /// </summary>
+        /// <remarks>
+        /// What this is when the chain is switched off counts. A bone that something else has moved meanwhile rests where it was put, unless an
+        /// Animator was already moving it in every frame before that. To go back at once, call <see cref="ResetMotion"/>.
+        /// </remarks>
         public bool ResetOnDisable
         {
             get => resetOnDisable;
@@ -445,7 +449,10 @@ namespace YanK.Yasp
         /// <summary>A copy of the settings.</summary>
         public ChainSettings Capture() => settings.Copy();
 
-        /// <summary>Puts the bones back into the pose they swing around, without motion, at the next simulation.</summary>
+        /// <summary>
+        /// Puts the bones back into the pose they swing around, without motion, at the next simulation. A chain that is switched off does it when
+        /// it is switched on.
+        /// </summary>
         public void ResetMotion() => Request(ComponentChanges.Reset);
 
         /// <summary>

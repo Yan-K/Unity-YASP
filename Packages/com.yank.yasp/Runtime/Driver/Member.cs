@@ -24,6 +24,13 @@ namespace YanK.Yasp
         // Since its last frame, also if it was off for less than a frame.
         public bool SwitchedOn;
 
+        // Of a chain: it was switched off without YaspChain.ResetOnDisable, and hasn't had a frame since then. So its bones are still where it
+        // left them, unless something else has moved them, and it goes on from there. See ChainEvents.
+        public bool IsFrozen;
+
+        // Somebody has called YaspChain.ResetMotion since then, while it was off. So it starts from its rest pose instead.
+        public bool StartsAtRest;
+
         // Unity only calls OnDestroy for components that were enabled at some time.
         public bool WasEnabled;
 

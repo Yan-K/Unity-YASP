@@ -345,7 +345,12 @@ namespace YanK.Yasp
             for (int i = 0; i < _chains.Length; i++)
             {
                 int same = past.Chains[i];
-                if (same < 0 || !_chains[i].Active || !other._chains[same].Active) continue;
+                if (same < 0) continue;
+                if (!_chains[i].Active || !other._chains[same].Active)
+                {
+                    Sim.ContinueStoppedChain(i, other.Sim, same, past.Nodes);
+                    continue;
+                }
                 ReadNewBones(Description.Simulation.Chains[i].Nodes, other, other.Description.Simulation.Chains[same].Nodes);
                 Sim.ContinueChain(i, other.Sim, same, past.Nodes);
                 _chains[i].Started = other._chains[same].Started;
@@ -587,19 +592,105 @@ namespace YanK.Yasp
             Sim.SetRestLocal(node, pose);
 
             // A constraint goes on blending with the pose from before it, also if it is only switched on after the chain.
-            PoseParts blended = PoseParts.None;
-            for (int i = 0; i < _constraints.Length; i++)
-                if (_constraints[i].Component.ObjectIsAnimated && TargetOf(i) == known.Node) blended |= Sim.Data.Constraints[i].Parts;
-            _link.ForgetWritten(node, blended);
+            _link.ForgetWritten(node, FindBlended(known.Node));
             _link.SetMovedRoot(node, pose, shown);
             return pose;
+        }
+
+        // What constraints blend with the animated pose, also those that are switched off.
+        private PoseParts FindBlended(int descriptionNode)
+        {
+            PoseParts blended = PoseParts.None;
+            for (int i = 0; i < _constraints.Length; i++)
+                if (_constraints[i].Component.ObjectIsAnimated && TargetOf(i) == descriptionNode) blended |= Sim.Data.Constraints[i].Parts;
+            return blended;
+        }
+
+        // For everything below the first bone of a chain that is being switched on. A bone that a chain has left where it is, see Member.IsFrozen,
+        // still swings around the rest pose from before that, and only what something else has moved meanwhile rests where it was put. After
+        // this, the chain goes on from what TransformLink has as written, see Resume. False for other bones: nothing has happened then.
+        public bool KeepRestPose(Transform bone, bool isAnimated, RestPoses poses)
+        {
+            if (!_bones.TryGetValue(bone, out Bone known) || !IsFrozen(bone, known)) return false;
+
+            // The driver looks at this in the next frame, and needs to know what was written there. See TakeNewParent.
+            if (!ReferenceEquals(bone.parent, ParentOf(known.Node)) && IsFirstOfFrozen(bone)) return true;
+            LocalPose shown = TransformLink.ReadLocal(bone);
+            if (!shown.IsFinite) return true;
+            int node = Sim.NodeIndex(known.Node);
+            LocalPose written = _link.GetWritten(node);
+            LocalPose before = Description.Simulation.Nodes[known.Node].Rest;
+            LocalPose rest = before;
+            PoseParts moved = MovedRoot.FindMoved(shown, written);
+            var animated = PoseParts.None;
+
+            // The description doesn't have the last place of a first bone yet, so it comes from there before anything changes.
+            bool isScaled = math.any(shown.Scale != rest.Scale);
+            int root = moved == PoseParts.None && !isScaled ? -1 : _movedRoots.IndexOf(known.Node);
+            if (root >= 0)
+            {
+                if (_link.TakeMovedRoot(root, bone, out LocalPose place)) rest = place;
+                if ((moved & PoseParts.Rotation) != 0)
+                {
+                    if (rest.Rotation.Equals(shown.Rotation)) rest.Rotation = Sim.WithoutPose(node, shown).Rotation;
+                    // It was added to the swing, which is still in there. So the chain can go on with that.
+                    else if (!isAnimated) moved &= ~PoseParts.Rotation;
+                }
+            }
+            else if (moved != PoseParts.None && _link.WasMovedOften(node) && IsAnimated(bone))
+            {
+                // That is only where the animation is now. A chain that doesn't follow it swings back from there.
+                if (!isAnimated)
+                {
+                    animated = moved;
+                    moved = PoseParts.None;
+                }
+            }
+            else rest = TakeInputJob.Replace(rest, Sim.WithoutPose(node, shown), moved);
+
+            // Chains don't change the scale, so it stays as it is now. Only a constraint goes on blending with the one from before it.
+            bool isBlended = math.all(shown.Scale == written.Scale) && (FindBlended(known.Node) & PoseParts.Scale) != 0;
+            _link.KeepWritten(node, shown, moved, isBlended ? animated : animated | PoseParts.Scale);
+            rest.Scale = shown.Scale;
+            if (rest.Equals(before)) return true;
+            Description.Simulation.Nodes[known.Node].Rest = rest;
+            Sim.SetRestLocal(node, rest);
+            poses.Set(bone, rest);
+            if (root >= 0) _link.SetMovedRoot(node, rest, shown);
+            return true;
+        }
+
+        // Whether any chain that moves the bone has left it where it is.
+        private bool IsFrozen(Transform bone, in Bone known)
+        {
+            if (known.Chain.IsFrozen) return true;
+            foreach ((Transform shared, Member chain) in _sharedBones)
+                if (ReferenceEquals(shared, bone) && chain.IsFrozen) return true;
+            return false;
+        }
+
+        // Two chains can have the same bones, so that one takes over from the other.
+        private bool SharesFrozenBones(int index)
+        {
+            if (_sharedBones.Count == 0) return false;
+            foreach (int node in Description.Simulation.Chains[index].Nodes)
+                if (Description.Nodes[node] is Transform bone && IsFrozen(bone, _bones[bone])) return true;
+            return false;
+        }
+
+        private bool IsFirstOfFrozen(Transform bone)
+        {
+            foreach (Chain chain in _chains)
+                if (ReferenceEquals(chain.Root, bone) && chain.Member.IsFrozen) return true;
+            return false;
         }
 
         // For a chain that is being switched off.
         public void PutIntoRestPose(YaspChain component, RestPoses poses)
         {
             int index = Array.FindIndex(_chains, chain => ReferenceEquals(chain.Component, component));
-            if (index < 0 || !_chains[index].Active) return;
+            // Without a frame since it was switched on, it hasn't moved anything, unless it left the bones like that before.
+            if (index < 0 || !(_chains[index].Active || _chains[index].Member.IsFrozen)) return;
             KeepRestPoses(poses, component.BonesAreAnimated ? -1 : Description.Simulation.Chains[index].Nodes[0]);
             foreach (int node in Description.Simulation.Chains[index].Nodes)
             {
@@ -685,7 +776,7 @@ namespace YanK.Yasp
         public void ScheduleSimulation(float deltaTime, JobHandle allReads, JobHandle globals)
         {
             JobHandle simulated = Sim.Schedule(deltaTime, JobHandle.CombineDependencies(_running, globals));
-            _running = _link.ScheduleWrite(JobHandle.CombineDependencies(simulated, allReads));
+            _running = _link.ScheduleWrite(JobHandle.CombineDependencies(simulated, allReads), _deltaTime);
         }
 
         public void Complete()
@@ -741,7 +832,9 @@ namespace YanK.Yasp
             if (chain.Member.SwitchedOn)
             {
                 chain.Member.SwitchedOn = false;
-                Sim.RestartChain(index);
+                if (!chain.Member.StartsAtRest && (chain.Member.IsFrozen || SharesFrozenBones(index))) Resume(index);
+                else Sim.RestartChain(index);
+                chain.Member.IsFrozen = chain.Member.StartsAtRest = false;
                 chain.Started = false;
             }
             if (!chain.Started)
@@ -787,6 +880,15 @@ namespace YanK.Yasp
             else if (teleport) Sim.BringChain(index);
             jumps |= reset || teleport;
             return true;
+        }
+
+        // The chain starts from where its bones are, which is what it has written there, see KeepRestPose. The ends of last bones have no object.
+        private void Resume(int index)
+        {
+            List<int> nodes = Description.Simulation.Chains[index].Nodes;
+            for (int i = 0; i < nodes.Count; i++)
+                Sim.SetResumePose(index, i, Description.Nodes[nodes[i]] is null ? TransformLink.Nothing : _link.GetWritten(Sim.NodeIndex(nodes[i])));
+            Sim.ResumeChain(index);
         }
 
         // A base that isn't there any more, or has NaN in its pose, counts as none.

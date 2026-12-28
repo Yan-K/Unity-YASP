@@ -125,7 +125,7 @@ namespace YanK.Yasp
                 member.WasEnabled = true;
                 member.Enabled = true;
                 member.SwitchedOn = true;
-                if (component is YaspChain && ChainEvents.SwitchingOnTakesRestPose) TakeRestPose(member);
+                if (component is YaspChain chain) TakeRestPose(member, chain);
             }
             _loop.Start();
         }
@@ -142,6 +142,7 @@ namespace YanK.Yasp
             if (!(component is YaspChain chain)) return;
             Hands.Disabled(chain, chain.ResetOnDisable);
             if (chain.ResetOnDisable) member.Home?.Block?.PutIntoRestPose(chain, _rest);
+            member.IsFrozen = !chain.ResetOnDisable;
             chain.SetOutputs(chain.ResetOnDisable ? default : chain.Outputs);
         }
 
@@ -320,6 +321,8 @@ namespace YanK.Yasp
             foreach (Member member in _members.Values)
             {
                 member.Changes = member.Component.TakeChanges();
+                // New components always say that. They haven't moved anything yet.
+                if (!member.Enabled && !member.IsNew && (member.Changes & ComponentChanges.Reset) != 0) member.StartsAtRest = true;
                 // Unity doesn't tell when a component is destroyed that was never on.
                 bool isDestroyed = !member.WasEnabled && member.Component == null;
                 if ((member.Changes & ComponentChanges.References) == 0 && !isDestroyed) continue;
@@ -462,14 +465,15 @@ namespace YanK.Yasp
             }
         }
 
-        // The pose that the bones have now, except for those that another chain is moving. This is for switching clothes on, so the
-        // block has to stay.
-        private void TakeRestPose(Member member)
+        // The pose that the bones have now, except for those that another chain is moving, and for those that a chain has left there when it was
+        // switched off: see ChainEvents. This is for switching clothes on, so the block has to stay.
+        private void TakeRestPose(Member member, YaspChain chain)
         {
             LiveBlock block = member.Home?.Block;
             foreach (Transform bone in member.Bones)
             {
-                if (bone == null || (block != null && block.IsMovedByAnother(bone, member))) continue;
+                if (bone == null) continue;
+                if (block != null && (block.IsMovedByAnother(bone, member) || block.KeepRestPose(bone, chain.BonesAreAnimated, _rest))) continue;
                 if (_rest.Take(bone, out LocalPose pose) && block != null) _rest.Set(bone, block.SetRestPose(bone, pose));
             }
         }
@@ -482,8 +486,9 @@ namespace YanK.Yasp
             if (!(member.Component is YaspChain chain)) return;
             Transform root = chain.Subject;
             bool isKnown = ReferenceEquals(root, member.Root);
-            bool isPlaced = isKnown && root != null && member.Enabled &&
-                (!ReferenceEquals(root.parent, member.RootParent) || (member.IsNew && member.Home.Block != null));
+            bool isPlaced = isKnown && root != null && (ReferenceEquals(root.parent, member.RootParent)
+                ? member.Enabled && member.IsNew && member.Home.Block != null
+                : member.Enabled || member.IsFrozen);
             LookAtRoot(member);
             if (!isPlaced) return;
             LocalPose shown = TransformLink.ReadLocal(root);
@@ -515,6 +520,8 @@ namespace YanK.Yasp
 
         private void Forget(Member member)
         {
+            // Nobody comes back for its bones. A block can still have it until the next frame.
+            member.IsFrozen = false;
             _rest.Release(member);
             member.MoveTo(null);
             _members.Remove(member.Component);

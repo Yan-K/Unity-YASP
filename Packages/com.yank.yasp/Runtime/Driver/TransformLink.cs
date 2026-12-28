@@ -15,6 +15,10 @@ namespace YanK.Yasp
         // Objects for each batch. Reading is too quick to be worth a thread for only a few.
         private const int kReadBatch = 64;
 
+        // In seconds. Something that moves a bone in every frame has done so within this. Longer than a step of the physics, as an Animator can go
+        // by that.
+        private const float kOften = 0.1f;
+
         private readonly SimBlock _sim;
 
         // For each node, or -1 if nothing in the block writes to it.
@@ -40,6 +44,7 @@ namespace YanK.Yasp
         private NativeArray<LocalPose> _scene;
         private NativeArray<LocalPose> _written;
         private NativeArray<LocalPose> _animated;
+        private NativeArray<float> _sinceMoved;
 
         private NativeArray<MovedRoot> _movedRoots;
 
@@ -96,14 +101,19 @@ namespace YanK.Yasp
             _scene = new NativeArray<LocalPose>(bones.Count, Allocator.Persistent);
             _written = new NativeArray<LocalPose>(bones.Count, Allocator.Persistent);
             _animated = new NativeArray<LocalPose>(bones.Count, Allocator.Persistent);
+            _sinceMoved = new NativeArray<float>(bones.Count, Allocator.Persistent);
             _movedRoots = new NativeArray<MovedRoot>(0, Allocator.Persistent);
 
-            for (int i = 0; i < _written.Length; i++) _written[i] = Nothing;
+            for (int i = 0; i < _written.Length; i++)
+            {
+                _written[i] = Nothing;
+                _sinceMoved[i] = float.PositiveInfinity;
+            }
             for (int i = 0; i < _places.Length; i++) _places[i] = _lastPlaces[i] = Place.Unknown;
         }
 
         // Nothing is the same as NaN, so whatever is in the scene after this is an animated pose.
-        private static LocalPose Nothing => new LocalPose(float.NaN, new quaternion(float.NaN, float.NaN, float.NaN, float.NaN), float.NaN);
+        public static LocalPose Nothing => new LocalPose(float.NaN, new quaternion(float.NaN, float.NaN, float.NaN, float.NaN), float.NaN);
 
         // The pose that the simulation left in the scene becomes the one to start from, except for these parts.
         public void ForgetWritten(int node, PoseParts except)
@@ -111,6 +121,18 @@ namespace YanK.Yasp
             int index = _boneOfNode[node];
             if (index >= 0) _written[index] = TakeInputJob.Replace(Nothing, _written[index], except);
         }
+
+        // The bone is shown like this now, and the simulation left it so, apart from what something else has moved since then. That is forgotten.
+        // Animated: these parts are the last ones that something else gave the bone, but don't count as new.
+        public void KeepWritten(int node, in LocalPose shown, PoseParts moved, PoseParts animated)
+        {
+            int index = _boneOfNode[node];
+            _written[index] = TakeInputJob.Replace(shown, Nothing, moved);
+            _animated[index] = TakeInputJob.Replace(_animated[index], shown, animated);
+        }
+
+        // Whether something else has moved the bone all the time until the chain was switched off, like an Animator does.
+        public bool WasMovedOften(int node) => _sinceMoved[_boneOfNode[node]] <= kOften;
 
         // The nodes of the bones whose rest pose follows whatever moves them, see MovedRoot, with those poses. Before ContinueFrom.
         public void SetMovedRoots(List<int> nodes, List<LocalPose> rest)
@@ -206,6 +228,7 @@ namespace YanK.Yasp
                 _scene[i] = other._scene[bone];
                 _written[i] = other._written[bone];
                 _animated[i] = other._animated[bone];
+                _sinceMoved[i] = other._sinceMoved[bone];
             }
             for (int i = 0; i < _movedRoots.Length; i++)
             {
@@ -270,12 +293,14 @@ namespace YanK.Yasp
             }.Schedule(read);
         }
 
-        public JobHandle ScheduleWrite(JobHandle dependsOn) => new WriteTransformsJob
+        public JobHandle ScheduleWrite(JobHandle dependsOn, float deltaTime) => new WriteTransformsJob
         {
             Bones = _bones,
             Scene = _scene,
             OutputLocal = _sim.Data.OutputLocal,
-            Written = _written
+            Written = _written,
+            SinceMoved = _sinceMoved,
+            DeltaTime = deltaTime
         }.Schedule(_write, dependsOn);
 
         public void Dispose()
@@ -293,6 +318,7 @@ namespace YanK.Yasp
             _scene.Dispose();
             _written.Dispose();
             _animated.Dispose();
+            _sinceMoved.Dispose();
             _movedRoots.Dispose();
         }
 

@@ -116,6 +116,16 @@ namespace YanK.Yasp.Editor.Tests
 
             if (frame == 9) Block.BringChain(kSkirtChain);
             if (frame == 26) Block.RestartChain(kHairChain);
+            if (frame == 28)
+            {
+                // The tail is switched on again in this frame. One rotation isn't known.
+                for (int i = 0; i < 3; i++)
+                {
+                    quaternion shown = i == 1 ? new quaternion(float.NaN, 0f, 0f, 0f) : quaternion.Euler(0.2f, 0.1f * i, 0.3f);
+                    Scene.SetResumePose(kTailChain, i, new LocalPose(new float3(0f, -0.02f, -0.11f), shown, 1f));
+                }
+                Scene.ResumeChain(kTailChain);
+            }
             if (frame == 32) Block.IgnoreMovement();
             if (frame == 13) Block.MoveOrigin(new float3(1.7f, 0.3f, -0.6f));
             if (frame == 31) Block.MoveOrigin(new float3(-4.1f, 0.7f, 2.3f));

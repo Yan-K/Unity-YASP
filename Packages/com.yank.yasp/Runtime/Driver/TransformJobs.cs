@@ -63,16 +63,23 @@ namespace YanK.Yasp
         {
             if (!scene.IsFinite) return false;
             LocalPose known = IsTaken ? Taken : written;
-            var moved = PoseParts.None;
-            if (math.any(scene.Position != known.Position)) moved |= PoseParts.Position;
-            if (!IsSame(scene.Rotation, known.Rotation)) moved |= PoseParts.Rotation;
-            moved &= ~constrained;
+            PoseParts moved = FindMoved(scene, known) & ~constrained;
             if ((moved & PoseParts.Rotation) == 0) Turn.Wait(deltaTime);
             if (moved == PoseParts.None) return false;
             if ((moved & PoseParts.Position) != 0) Rest.Position = scene.Position;
             if ((moved & PoseParts.Rotation) != 0) Rest.Rotation = Turn.Take(scene.Rotation, known.Rotation, Rest.Rotation, deltaTime);
             HasMoved = true;
             return true;
+        }
+
+        // What something has done with a bone since the simulation left it like this. All of it if that is NaN. Without the scale, which always
+        // belongs to something else.
+        public static PoseParts FindMoved(in LocalPose scene, in LocalPose written)
+        {
+            var moved = PoseParts.None;
+            if (math.any(scene.Position != written.Position)) moved |= PoseParts.Position;
+            if (!IsSame(scene.Rotation, written.Rotation)) moved |= PoseParts.Rotation;
+            return moved;
         }
 
         // NaN is never the same.
@@ -290,14 +297,21 @@ namespace YanK.Yasp
         [ReadOnly] public NativeArray<LocalPose> OutputLocal;
         public NativeArray<LocalPose> Written;
 
+        // How long something that is switched on has controlled the bone since something else last moved it, in seconds.
+        public NativeArray<float> SinceMoved;
+
+        // Of the frame.
+        public float DeltaTime;
+
         public void Execute(int index, TransformAccess transform)
         {
             Bone bone = Bones[index];
             if (bone.Input == BoneInput.Scene) return;
+            LocalPose scene = Scene[index];
+            SinceMoved[index] = IsMoved(scene, Written[index]) ? 0f : SinceMoved[index] + DeltaTime;
             LocalPose output = OutputLocal[bone.Node];
             if (!output.IsFinite) return;
 
-            LocalPose scene = Scene[index];
             bool moves = math.any(output.Position != scene.Position) || math.any(output.Rotation.value != scene.Rotation.value);
             bool scales = math.any(output.Scale != scene.Scale);
             if (moves) transform.SetLocalPositionAndRotation(output.Position, output.Rotation);
@@ -306,5 +320,10 @@ namespace YanK.Yasp
             // Read again, because the next frame compares with what Unity made of it. Without a change that is what was read in this frame.
             Written[index] = moves || scales || !transform.isValid ? ReadTransformsJob.ReadLocal(transform) : scene;
         }
+
+        // Written: from the last frame. Nobody knows it for NaN.
+        private static bool IsMoved(in LocalPose scene, in LocalPose written) =>
+            (math.any(scene.Position != written.Position) && !math.any(math.isnan(written.Position))) ||
+            (math.any(scene.Rotation.value != written.Rotation.value) && !math.any(math.isnan(written.Rotation.value)));
     }
 }

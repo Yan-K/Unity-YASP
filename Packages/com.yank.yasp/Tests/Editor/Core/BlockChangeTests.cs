@@ -253,6 +253,29 @@ namespace YanK.Yasp.Editor.Tests
             Assert.AreEqual(ClockState.Running, block.Data.Clocks[0].State);
         }
 
+        // It starts again in the other block, so nothing of its movement counts there. Where down was still does, for the bones that hang from the
+        // same ones as before.
+        [Test]
+        public void OnlyDownGoesOnForAChainThatIsOff([Values] bool isElsewhere)
+        {
+            using SimBlock old = NewBlock(float3.zero);
+            PlayFrames(old);
+            SimData from = old.Data;
+            for (int i = 0; i < 3; i++) from.States[i] = new JointState { StartDown = i + 1f, End = i, Velocity = i + 1f, Stretch = 2f };
+            SimDescription description = Describe();
+            if (isElsewhere) description.Nodes[kTip].Parent = kRoot;
+            using var block = new SimBlock(description);
+            var sameNode = new int[block.NodeCount];
+            for (int i = 0; i < sameNode.Length; i++) sameNode[block.NodeIndex(i)] = old.NodeIndex(i);
+            block.ContinueStoppedChain(0, old, 0, sameNode);
+            Assert.AreEqual(default(ChainClock), block.Data.Clocks[0]);
+            for (int i = 0; i < 3; i++)
+            {
+                Assert.AreEqual(new JointState { StartDown = isElsewhere && i == 2 ? 0f : i + 1f }, block.Data.States[i], $"Joint {i}");
+                Assert.AreEqual(default(JointHistory), block.Data.History[i], $"Joint {i}");
+            }
+        }
+
         [Test]
         public void AChainCanStartAtAnotherBone([Values] bool further)
         {

@@ -100,7 +100,7 @@ namespace YanK.Yasp.Core
             {
                 ChainRecord record = Data.Chains[chain];
                 ChainClock clock = Data.Clocks[chain];
-                bool moves = record.Active && clock.State != ClockState.Reset;
+                bool moves = record.Active && !clock.Starts;
                 bool jumps = record.IgnoresJumps && Data.Jumped[Data.Joints[record.FirstJoint].Node];
                 if (!record.HasBase)
                 {

@@ -80,6 +80,12 @@ namespace YanK.Yasp.Core
         // The chain stands still from the next frame on, until it is set again, for example while nobody can see it. See SimBlock.
         public void SetChainPaused(int chain, bool paused) => Block.SetChainPaused(chain, paused);
 
+        // The next frame is a new start for the chain, but from the pose that it is shown in, for example after something else has shown the bones
+        // for a while. Joint: its place in ChainDescription.Nodes. See SimBlock for both.
+        public void SetResumePose(int chain, int joint, in LocalPose shown) => Block.SetResumePose(chain, joint, shown);
+
+        public void ResumeChain(int chain) => Block.ResumeChain(chain);
+
         // Runs the chain this long where it is, at the start of the next frame. See SimBlock.Settle.
         public void Settle(int chain, float seconds) => Block.Settle(chain, seconds);
 
