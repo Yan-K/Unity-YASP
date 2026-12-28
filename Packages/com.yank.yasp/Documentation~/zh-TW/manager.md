@@ -11,7 +11,7 @@ Grabber、Mouse Grabber 和 Animator Output 不會列出來。
 ## 清單
 
 - 清單上面的搜尋框：名稱、路徑、種類和形狀裡沒有每一個搜尋字詞的列，會被藏起來。旁邊顯示有幾個，有被藏起來的時候像是「3 of 12 chains」。
-- 每一列顯示物件的名稱，後面用灰字顯示它上面的物件，從 root object 往下。Constraint 還會顯示種類，例如 Parent 或 Aim，collider 會顯示形狀。
+- 每一列顯示物件的名稱，後面用灰字顯示它上面的物件，從 root object 往下。Constraint 還會顯示種類，例如 Parent 或 Aim，collider 會用括號顯示形狀，例如 (Sphere)。
 - 每一列最前面的勾選框，切換那個元件的開關，和 Inspector 裡名稱旁邊的勾選框一樣。選取的列的勾選框，會一次切換全部選取的，包含被搜尋藏起來的。選取不會變。
 - 現在沒有作用的列會變淡。勾著卻沒有作用時，會寫出原因：**Object Off** 是它的物件或上層物件關著；**Active Off** 是 constraint 的 **Active** 關著；**Newer Version** 是較新版本的 YASP 存的。
 - 選取列的方式和其他清單一樣：點擊、Ctrl（macOS 是 Cmd）、Shift、↑、↓ 和 Ctrl+A。被搜尋藏起來的列，仍然保持選取。

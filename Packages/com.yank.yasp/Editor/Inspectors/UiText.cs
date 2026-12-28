@@ -225,7 +225,10 @@ namespace YanK.Yasp.Editor
         public static string OneOf(int number, int count) => $"{number} of {count}";
 
         // A name in a menu that another one has too: where it is, or what else tells it apart.
-        public static string WithPath(string name, string path) => string.IsNullOrEmpty(path) ? name : $"{name} ({path})";
+        public static string WithPath(string name, string path) => string.IsNullOrEmpty(path) ? name : $"{name} {InBrackets(path)}";
+
+        // Behind the name of an object, so that it doesn't look like a part of it.
+        public static string InBrackets(string text) => $"({text})";
 
         // Hints. One sentence about what is wrong, and one about what to do.
         public const string NewerVersion = "A newer version of YASP saved this. Update YASP to use or change it.";

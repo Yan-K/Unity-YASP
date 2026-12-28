@@ -11,7 +11,7 @@ Grabbers, Mouse Grabbers and Animator Outputs aren't listed.
 ## Lists
 
 - The search above the list hides the rows that don't have every word of it in their name, their path, their kind or their shape. Beside it is how many there are, such as "3 of 12 chains" while some are hidden.
-- A row shows the name of the object and, in gray, the objects above it, from the root object down. Constraints also show their kind, such as Parent or Aim, and colliders their shape.
+- A row shows the name of the object and, in gray, the objects above it, from the root object down. Constraints also show their kind, such as Parent or Aim, and colliders their shape in brackets, such as (Sphere).
 - The box at the start of a row switches the component on and off, like the box beside its name in the Inspector. The box of a selected row does that for all selected ones, also those that the search hides. What is selected stays.
 - A row that does nothing now is faint. When its box is ticked, it says why: **Object Off**, its object or one above it is switched off; **Active Off**, **Active** of the constraint is off; **Newer Version**, a newer version of YASP saved it.
 - Select rows with a click, Ctrl (Cmd on macOS), Shift, ↑, ↓ and Ctrl+A, as in other lists. Rows that the search hides stay selected.

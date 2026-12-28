@@ -16,8 +16,8 @@ namespace YanK.Yasp.Editor
 
         protected override string Count(int shown, int all) => UiText.ColliderCount(shown, all);
 
-        // Several can be on one object, for example two parts of the Body tab.
-        protected internal override string KindOf(YaspCollider collider) => UiText.Name(collider.Shape);
+        // Several can be on one object, for example two parts of the Body tab. In brackets, as in the menus: it comes right after the name.
+        protected internal override string KindOf(YaspCollider collider) => UiText.InBrackets(UiText.Name(collider.Shape));
 
         protected override void AddActions(VisualElement line)
         {

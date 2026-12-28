@@ -86,8 +86,8 @@ namespace YanK.Yasp.Editor.Tests.Manager
             CollidersPage colliders = Show<CollidersPage>();
             CollectionAssert.AreEqual(new[] { _head, _hand }, colliders.All);
             _hand.Shape = ColliderShape.Capsule;
-            Assert.AreEqual("Sphere", colliders.KindOf(_head));
-            Assert.AreEqual("Capsule", colliders.KindOf(_hand));
+            Assert.AreEqual("(Sphere)", colliders.KindOf(_head));
+            Assert.AreEqual("(Capsule)", colliders.KindOf(_hand));
             ConstraintsPage constraints = Show<ConstraintsPage>();
             CollectionAssert.AreEqual(new YaspConstraint[] { hat, eye }, constraints.All);
             Assert.AreEqual("Parent", constraints.KindOf(hat));
@@ -130,6 +130,16 @@ namespace YanK.Yasp.Editor.Tests.Manager
             Assert.AreEqual(2, page.Shown.Count);
             page.Search = "";
             Assert.AreEqual("2 chains", page.CountLabel.text);
+        }
+
+        // With or without the brackets that are around them in the rows.
+        [Test]
+        public void TheSearchFindsShapes([Values("sphere", "(Sphere)", "head sphere")] string search)
+        {
+            _hand.Shape = ColliderShape.Capsule;
+            CollidersPage page = Show<CollidersPage>();
+            page.Search = search;
+            CollectionAssert.AreEqual(new[] { _head }, page.Shown);
         }
 
         // As in the Hierarchy. The Inspector below changes all of them.
