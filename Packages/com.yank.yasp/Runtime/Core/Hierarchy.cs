@@ -18,6 +18,13 @@ namespace YanK.Yasp.Core
             for (int i = node; i < end; i++) UpdateNode(ref data, i);
         }
 
+        // Only what comes after the last one in that branch. Everything before has to be up to date.
+        public static void UpdateBranchAfter(ref SimData data, int node, int last)
+        {
+            int end = data.Nodes[node].SubtreeEnd;
+            for (int i = last + 1; i < end; i++) UpdateNode(ref data, i);
+        }
+
         // Only the nodes on the way from one that is up to date to another one below it, without those two.
         public static void UpdateWay(ref SimData data, int from, int to)
         {

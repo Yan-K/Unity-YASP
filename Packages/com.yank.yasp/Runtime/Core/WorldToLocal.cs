@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Unity.Mathematics;
 
 namespace YanK.Yasp.Core
@@ -40,6 +41,7 @@ namespace YanK.Yasp.Core
             math.normalize(parent.Mirrored(math.mul(math.conjugate(parent.Rotation), wanted)));
 
         // Unit vectors. This is the direction to a point, so with uneven scale it's another one than Rotation would turn to.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static float3 Direction(in WorldPose parent, float3 wanted)
         {
             float3 lengths = Lengths(parent.Linear);
@@ -70,6 +72,7 @@ namespace YanK.Yasp.Core
             return math.select(current, wanted / math.select(1f, unit, visible), visible);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static float3 Solve(float3x3 axes, float volume, float3 offset) => new float3(
             math.dot(offset, math.cross(axes.c1, axes.c2)),
             math.dot(offset, math.cross(axes.c2, axes.c0)),
@@ -105,6 +108,7 @@ namespace YanK.Yasp.Core
             return step;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static float3 Lengths(float3x3 axes) => new float3(math.length(axes.c0), math.length(axes.c1), math.length(axes.c2));
     }
 }

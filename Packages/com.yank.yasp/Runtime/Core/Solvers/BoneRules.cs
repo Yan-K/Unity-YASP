@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Unity.Mathematics;
 
 namespace YanK.Yasp.Core
@@ -103,10 +104,12 @@ namespace YanK.Yasp.Core
         // F7. The rest direction is the one without gravity. Both are in the space of the parent (chain.md, N9).
         // For unit vectors, 1 - dot is half of the squared distance. The dot product itself has only a few bits left there, and then
         // rounding errors decide in which frame a slow bone snaps.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static float3 Snap(float3 direction, float3 restDirection) =>
             0.5f * math.distancesq(direction, restDirection) < kSnap ? restDirection : direction;
 
         // F8. The shortest rotation from one direction to another. Between opposite ones it's half a turn around any axis across.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static quaternion Turn(float3 from, float3 to)
         {
             float w = 1f + math.dot(from, to);

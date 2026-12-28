@@ -1,8 +1,12 @@
+using System.Runtime.CompilerServices;
 using Unity.Mathematics;
 
 namespace YanK.Yasp.Core
 {
     // Goes from the root to the ends, as every joint hangs from one that has just moved. The order of everything is forces.md, F1.
+    //
+    // By itself, Burst leaves the large methods that run for each bone on their own, and copies their structs from one to the next. Together they
+    // take about a tenth less time, so they are marked, here and in what they call.
     internal struct ChainSolver : IChainSolver
     {
         // In meters. Anything shorter has no direction.
@@ -69,6 +73,12 @@ namespace YanK.Yasp.Core
             }
         }
 
+        // Step gives every joint its place before it looks at what hangs from it. Only ChainGrab goes through the bones ahead of that. It also works out
+        // what it needs, but nothing relies on that, as few chains are grabbed.
+        public readonly bool ReadsInputWorld(in ChainRecord chain) => chain.IsGrabbed;
+
+        public readonly bool KeepsWorld => true;
+
         public void Restart(ref SimData data, int chain)
         {
             ChainRecord record = data.Chains[chain];
@@ -100,6 +110,7 @@ namespace YanK.Yasp.Core
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void MoveJoint(ref SimData data, in ChainRecord chain, int index, in ChainStep step)
         {
             JointRecord joint = data.Joints[index];
@@ -151,6 +162,7 @@ namespace YanK.Yasp.Core
         }
 
         // EndMove is the one of the joint above.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static HangingJoint Hang(in SimData data, int index, in ChainStep step, float3 endMove, ref SimErrors errors)
         {
             JointRecord joint = data.Joints[index];
@@ -181,6 +193,7 @@ namespace YanK.Yasp.Core
         }
 
         // What the last step has left, or what a new bone starts with.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static JointState StartState(in SimData data, int index, in HangingJoint hanging, out bool isNew)
         {
             JointState state = data.States[index];
@@ -196,6 +209,7 @@ namespace YanK.Yasp.Core
             return state;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static RestBone FindRest(in SimData data, int index, in HangingJoint hanging, in JointState state, in ChainStep step)
         {
             var rest = new RestBone
@@ -226,6 +240,7 @@ namespace YanK.Yasp.Core
             isNew ? state.End : math.lerp(state.End, step.Carried(state.End), settings.Steadiness);
 
         // The local rotation that points the bone in this direction in the world, or as close as its limit allows.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static quaternion Turn(in HangingJoint joint, float3 direction, in LimitSettings limit, bool snaps)
         {
             // In the space of the parent from here on, as the joint turns there: with uneven scale, angles aren't the same in the world
@@ -258,6 +273,7 @@ namespace YanK.Yasp.Core
         }
 
         // What the simple rules keep of the velocity of a bone that something holds back. wanted: where it would point without its limit.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static float3 Settle(in HangingJoint hanging, in RestBone rest, float3 wanted, in JointState state, in JointSettings settings)
         {
             if (!BoneRules.CanSwingOn(settings)) return state.Velocity;
@@ -276,6 +292,7 @@ namespace YanK.Yasp.Core
         // Finds the new direction in the world, before its limit, Stretch, and for the simple rules Velocity. From is the last end of the
         // bone, carried along.
         // False when it came to NaN, or to something too far away to calculate with. The state is of no use then.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static bool TryMoveBone(in SimData data, in ChainRecord chain, in JointSettings settings, in RestBone rest, float3 from, in ChainStep step,
             in GrabbedJoint grab, ref JointState state, out float3 direction)
         {
@@ -325,6 +342,7 @@ namespace YanK.Yasp.Core
         internal static bool CanCollide(in SimData data, in ChainRecord chain) => chain.ColliderCount > 0 || GlobalCollision.CanTouch(data, chain);
 
         // One collider after the other, in the order of the list (collision.md, C11). Then those that aren't in it.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static bool Collide(in SimData data, in ChainRecord chain, in JointSettings settings, in RestBone rest, ref float3 direction, ref float length)
         {
             CollidingBone bone = Thicken(settings, rest);
@@ -359,6 +377,7 @@ namespace YanK.Yasp.Core
         }
 
         // Where the bone of a joint goes, in the space of the joint. Zero if it has none.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static float3 FindEnd(in SimData data, in JointRecord joint)
         {
             float3 sum = float3.zero;
@@ -378,6 +397,7 @@ namespace YanK.Yasp.Core
             return count > 1 ? sum / count : sum;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static bool TryDirection(float3 vector, float3 fallback, out float3 direction, out float length)
         {
             length = math.length(vector);

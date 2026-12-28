@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Unity.Mathematics;
 
 namespace YanK.Yasp.Core
@@ -58,6 +59,7 @@ namespace YanK.Yasp.Core
 
         public readonly float3 TransformPoint(float3 point) => Position + math.mul(Linear, point);
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public readonly WorldPose Child(in LocalPose local)
         {
             var axes = new float3x3(local.Rotation);

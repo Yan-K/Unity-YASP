@@ -5,14 +5,21 @@ namespace YanK.Yasp.Core
     // Moves the points of a chain. It knows nothing about frames: every step brings the input of its own moment.
     internal interface IChainSolver
     {
-        // One step forward from the current state. When this is called, OutputLocal of the joints and World of the root and
-        // everything below it hold the input pose at the end of the step. The new pose of the joints goes to OutputLocal. World
-        // below the root can be used freely. Colliders come from ChainStep, and those that aren't active don't count.
+        // One step forward from the current state. When this is called, OutputLocal of the joints holds the input pose at the end of
+        // the step. With ReadsInputWorld, so does World of the root and everything below it, and otherwise nobody knows what is there.
+        // The new pose of the joints goes to OutputLocal. World below the root can be used freely, but see KeepsWorld. Colliders come
+        // from ChainStep, and those that aren't active don't count.
         //
         // Every frame ends with a preview. That is the same step with the input of this frame, but it only makes the pose to show
         // and has to leave the state as it is. Each joint is shown between its state and where the step takes it, see ShownPart,
         // and the joints below it already hang from that shown pose.
         void Step(ref SimData data, int chain, in ChainStep step);
+
+        // Whether Step looks at World of the root or anything below it before it has written it.
+        bool ReadsInputWorld(in ChainRecord chain);
+
+        // Whether Step leaves World right for the root and everything after it, up to the last joint of the chain.
+        bool KeepsWorld { get; }
 
         // Puts the points where the joints are in World now, without any movement. Called for a new chain and after a reset.
         void Restart(ref SimData data, int chain);

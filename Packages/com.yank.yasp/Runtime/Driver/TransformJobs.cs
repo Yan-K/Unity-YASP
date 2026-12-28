@@ -247,7 +247,11 @@ namespace YanK.Yasp
                 }
                 else parts &= ~own;
                 AnimatedParts[bone.Node] = parts;
-                InputLocal[bone.Node] = Normalize(input);
+
+                // The rotation of a rest pose already has length 1. Normalizing it again can change the last bit, and ChainStepper.UseRestPoses would
+                // take that for another pose in every frame.
+                bool isRestRotation = bone.Input == BoneInput.Rest && (blended & PoseParts.Rotation) == 0;
+                InputLocal[bone.Node] = isRestRotation ? input : Normalize(input);
             }
         }
 
@@ -347,6 +351,9 @@ namespace YanK.Yasp
 
         public void Execute(int index, TransformAccess transform)
         {
+            // It was destroyed. It can take some frames until the block is built again.
+            if (!transform.isValid) return;
+
             Bone bone = Bones[index];
             if (bone.Input == BoneInput.Scene) return;
             LocalPose scene = Scene[index];
@@ -354,13 +361,18 @@ namespace YanK.Yasp
             LocalPose output = OutputLocal[bone.Node];
             if (!output.IsFinite) return;
 
-            bool moves = math.any(output.Position != scene.Position) || math.any(output.Rotation.value != scene.Rotation.value);
+            bool moves = math.any(output.Position != scene.Position);
+            bool turns = moves || math.any(output.Rotation.value != scene.Rotation.value);
             bool scales = math.any(output.Scale != scene.Scale);
-            if (moves) transform.SetLocalPositionAndRotation(output.Position, output.Rotation);
+            if (turns) transform.SetLocalPositionAndRotation(output.Position, output.Rotation);
             if (scales) transform.localScale = output.Scale;
 
-            // Read again, because the next frame compares with what Unity made of it. Without a change that is what was read in this frame.
-            Written[index] = moves || scales || !transform.isValid ? ReadTransformsJob.ReadLocal(transform) : scene;
+            // Read again, because the next frame compares with what Unity made of it. Without a change that is what was read in this frame. A rotation
+            // is always read when it was set, also the same one: Unity normalizes it, which can change the last bit.
+            Written[index] = new LocalPose(
+                moves ? (float3)transform.localPosition : scene.Position,
+                turns ? (quaternion)transform.localRotation : scene.Rotation,
+                scales ? (float3)transform.localScale : scene.Scale);
         }
 
         // Written: from the last frame. Nobody knows it for NaN.

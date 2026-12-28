@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Unity.Mathematics;
 
 namespace YanK.Yasp.Core
@@ -27,6 +28,7 @@ namespace YanK.Yasp.Core
                 ChainRecord record = data.Chains[chain];
                 if (!record.Active) continue;
                 bool isRunning = !data.Clocks[chain].Starts;
+                bool hasChanged = false;
                 for (int i = record.FirstJoint; i < record.FirstJoint + record.JointCount; i++)
                 {
                     int node = data.Joints[i].Node;
@@ -46,9 +48,12 @@ namespace YanK.Yasp.Core
                     }
                     history.Own = own;
                     data.History[i] = history;
+                    hasChanged |= !data.OutputLocal[node].Equals(start);
                     data.OutputLocal[node] = start;
                 }
-                Hierarchy.UpdateBranch(ref data, data.Joints[record.FirstJoint].Node);
+
+                // BeginFrameJob has just worked out World from the same poses, and bones that rest usually stay where they are.
+                if (hasChanged) Hierarchy.UpdateBranch(ref data, data.Joints[record.FirstJoint].Node);
             }
         }
 
@@ -143,7 +148,8 @@ namespace YanK.Yasp.Core
             if (record.OnlyLocomotion) preview = preview.WithLocomotion(locomotion - clock.Locomotion);
             if (record.Wind.Strength > 0f) preview = preview.WithWind(new StepWind(record.Wind, StepWind.Wrap(clock.WindTime + clock.Remainder * gusts), data.Origin));
             Step(ref data, chain, record, preview, ref solver);
-            Hierarchy.UpdateBranch(ref data, root);
+            if (solver.KeepsWorld) Hierarchy.UpdateBranchAfter(ref data, root, data.Joints[record.FirstJoint + record.JointCount - 1].Node);
+            else Hierarchy.UpdateBranch(ref data, root);
             data.Clocks[chain] = clock;
         }
 
@@ -382,7 +388,8 @@ namespace YanK.Yasp.Core
 
         private static void Step<T>(ref SimData data, int chain, in ChainRecord record, in ChainStep step, ref T solver) where T : struct, IChainSolver
         {
-            PlaceInput(ref data, record, step);
+            if (solver.ReadsInputWorld(record)) PlaceInput(ref data, record, step);
+            else SetInput(ref data, record, step.Moment);
             solver.Step(ref data, chain, step);
             for (int i = record.FirstJoint; i < record.FirstJoint + record.JointCount; i++)
             {
@@ -393,6 +400,19 @@ namespace YanK.Yasp.Core
             }
         }
 
+        // The input pose of the joints at the end of the step, without World.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void SetInput(ref SimData data, in ChainRecord record, float moment)
+        {
+            for (int i = record.FirstJoint; i < record.FirstJoint + record.JointCount; i++)
+            {
+                JointHistory history = data.History[i];
+                data.OutputLocal[data.Joints[i].Node] = PoseBlend.Local(history.StepInput, history.Input, moment);
+            }
+        }
+
+        // The same with World of the root and everything below it.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void PlaceInput(ref SimData data, in ChainRecord record, in ChainStep step)
         {
             int joint = record.FirstJoint;

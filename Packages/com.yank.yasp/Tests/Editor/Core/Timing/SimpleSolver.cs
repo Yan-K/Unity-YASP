@@ -65,6 +65,10 @@ namespace YanK.Yasp.Editor.Tests
             }
         }
 
+        public readonly bool ReadsInputWorld(in ChainRecord chain) => true;
+
+        public readonly bool KeepsWorld => false;
+
         public void Restart(ref SimData data, int chain)
         {
             ChainRecord record = data.Chains[chain];

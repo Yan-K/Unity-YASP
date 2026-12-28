@@ -290,6 +290,10 @@ namespace YanK.Yasp.Editor.Tests
         {
             public List<Seen> Steps;
 
+            public readonly bool ReadsInputWorld(in ChainRecord chain) => true;
+
+            public readonly bool KeepsWorld => false;
+
             public void Step(ref SimData data, int chain, in ChainStep step)
             {
                 ChainRecord record = data.Chains[chain];
