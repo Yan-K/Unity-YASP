@@ -17,6 +17,7 @@
 - **Detect Teleports** は、テレポートと実際の速い動きを区別できません。[テレポート](order-and-teleports.md#テレポート)を見てください。
 - 毎秒 10 フレームを下回ると、**Max Steps Per Frame** を大きくしない限り、ボーンの動きが遅くなります。[プロジェクト設定](project-settings.md)を見てください。
 - [つながったキャラクター](order-and-teleports.md#つながったキャラクター)が互いに数キロメートル離れていると、遠くにいるキャラクターのボーンが細かく震えることがあります。
+- Animator の付いたオブジェクトをオフにしてまたオンにすると、Unity は、ボーンが止まったときのポーズを Animator の初期値にします。**Bones Are Animated** がオンだと、Write Defaults がオンで、そのボーンのカーブがないステートでは、ボーンがそのポーズを中心に揺れます。Write Defaults がオフなら、カーブのある最初のステートまで続きます。**Reset On Disable** をオンにするか、YASP Chain だけをオフにしてまたオンにしてください。
 
 グローバルコライダー：
 

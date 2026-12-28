@@ -17,6 +17,7 @@ Chains and colliders:
 - **Detect Teleports** can't tell a teleport from real speed. See [Teleports](order-and-teleports.md#teleports).
 - Below 10 frames per second, the bones move more slowly, unless **Max Steps Per Frame** is higher. See [Project settings](project-settings.md).
 - When [linked characters](order-and-teleports.md#linked-characters) are several kilometers apart, the bones of the ones that are far away can jitter.
+- When the object of an Animator is switched off and on, Unity takes the pose that the bones were left in for its default values. With **Bones Are Animated** on, the bones then swing around that pose in states with Write Defaults that have no curves for them, and without Write Defaults until the first state with curves. Switch **Reset On Disable** on, or switch only the YASP Chain off and on.
 
 Global colliders:
 

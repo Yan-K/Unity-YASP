@@ -17,6 +17,7 @@
 - **Detect Teleports** 分不出瞬移和真的很快。見[瞬移](order-and-teleports.md#瞬移)。
 - 每秒低於 10 幀時，骨頭會動得比較慢，除非調高 **Max Steps Per Frame**。見[專案設定](project-settings.md)。
 - [相連的角色](order-and-teleports.md#相連的角色)相隔好幾公里時，遠的那些角色的骨頭可能會抖動。
+- Animator 所在的物件停用再啟用時，Unity 會把骨頭停住的姿勢當成它的預設值。打開 **Bones Are Animated** 時，在有 Write Defaults、但沒有這些骨頭曲線的狀態裡，骨頭會繞著那個姿勢晃；沒有 Write Defaults 時，會持續到第一個有曲線的狀態。請打開 **Reset On Disable**，或只停用再啟用 YASP Chain。
 
 全域 collider：
 
