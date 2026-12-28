@@ -423,7 +423,10 @@ namespace YanK.Yasp
         /// <summary>The chain got a pose, from <see cref="ChainGrab.ReleaseAndPose"/> or <see cref="ApplyPose"/>.</summary>
         public event Action<YaspChain> Posed;
 
-        /// <summary>The chain lost its pose, from <see cref="ClearPose"/>, or <see cref="ResetOnDisable"/> when it was switched off.</summary>
+        /// <summary>
+        /// The chain lost its pose, from <see cref="ClearPose"/>, or <see cref="ResetOnDisable"/> when it was switched off, or because none of
+        /// the bones that were posed are left in it.
+        /// </summary>
         public event Action<YaspChain> PoseCleared;
 
         /// <summary>

@@ -42,6 +42,9 @@ namespace YanK.Yasp
 
             // Where the bones were posed last. Another block may not have them.
             public LiveBlock Block;
+
+            // Whether the chain had any of these bones when this last looked.
+            public bool WasPosed;
         }
 
         // A bone that one of the searches found.
@@ -293,6 +296,7 @@ namespace YanK.Yasp
                 waiting.Bones.Clear();
                 waiting.Waiting = new ChainPose();
                 waiting.Waiting.Bones.AddRange(pose.Bones);
+                waiting.WasPosed = true;
             }
             if (IsPosed(chain)) Queue(GrabEvent.Posed, chain, null);
             else
@@ -400,11 +404,12 @@ namespace YanK.Yasp
             block.ListBones(index, _bones, _nodes);
             for (int i = 0; i < _nodes.Count; i++)
                 if (block.Sim.TryGetPose(index, _nodes[i], out quaternion rotation)) pose.Bones[_bones[i]] = rotation;
-            if (pose.Bones.Count == 0) _poses.Remove(chain);
+            pose.WasPosed = pose.Bones.Count > 0;
+            if (!pose.WasPosed) _poses.Remove(chain);
         }
 
         // A block that was built again keeps what it can, but a chain that starts again, for example after its root got another parent, has
-        // lost its pose.
+        // lost its pose. When none of the posed bones are left, the pose is cleared. A chain without anything to move isn't in any block.
         private void KeepPose(YaspChain chain, Pose pose)
         {
             if (chain == null)
@@ -413,20 +418,27 @@ namespace YanK.Yasp
                 return;
             }
             LiveBlock block = _findBlock(chain);
-            if (block == null || block == pose.Block) return;
-            int index = block.IndexOf(chain);
-            if (index < 0) return;
+            if (block != null && block == pose.Block) return;
+            int index = block != null ? block.IndexOf(chain) : -1;
+            bool wasPosed = pose.WasPosed;
             if (pose.Waiting != null)
             {
+                if (index < 0) return;
                 Apply(chain, block, index, pose.Waiting);
-                return;
             }
-            pose.Block = block;
-            foreach (KeyValuePair<Transform, quaternion> bone in pose.Bones)
+            else if (index < 0) pose.WasPosed = false;
+            else
             {
-                int node = bone.Key != null ? block.FindNode(index, bone.Key, false) : -1;
-                if (node >= 0 && !block.Sim.TryGetPose(index, node, out _)) block.Sim.SetPose(index, node, bone.Value);
+                pose.Block = block;
+                foreach (KeyValuePair<Transform, quaternion> bone in pose.Bones)
+                {
+                    int node = bone.Key != null ? block.FindNode(index, bone.Key, false) : -1;
+                    if (node >= 0 && !block.Sim.TryGetPose(index, node, out _)) block.Sim.SetPose(index, node, bone.Value);
+                }
+                pose.WasPosed = block.Sim.IsPosed(index);
             }
+            // Without its root, all of the chain was deleted. Nobody hears about its pose then, like when the component is deleted.
+            if (wasPosed && !pose.WasPosed && chain.Subject != null) Queue(GrabEvent.PoseCleared, chain, null);
         }
 
         private void Queue(GrabEvent kind, YaspChain chain, ChainGrab grab)

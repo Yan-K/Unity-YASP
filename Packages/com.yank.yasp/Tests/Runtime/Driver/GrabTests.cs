@@ -532,6 +532,118 @@ namespace YanK.Yasp.Tests.Driver
         }
 
         [Test]
+        public void LosingAllPosedBonesClearsThePose([Values] bool hasBranch, [Values] bool isDeleted)
+        {
+            Character character = Grabbable();
+            if (hasBranch) NewLine(character.Hair[0], "Side 1", "Side 2");
+            PoseSecondBone(character);
+            var log = new List<string>();
+            character.Chain.PoseCleared += chain => log.Add($"cleared {chain.IsPosed} {chain.Outputs.IsPosed}");
+            YaspSimulation.AfterSimulate += () => log.Add("after");
+            if (isDeleted) Object.DestroyImmediate(character.Hair[1].gameObject);
+            else character.Chain.Ignored = new[] { character.Hair[1] };
+            Assert.IsEmpty(log, "Only after the next simulation.");
+            Simulate(2);
+            CollectionAssert.AreEqual(new[] { "cleared False False", "after", "after" }, log);
+
+            // Not again when the character is built again, or by a script.
+            character.Chain.Colliders = new[] { New("Far away").gameObject.AddComponent<YaspCollider>() };
+            Simulate(2);
+            character.Chain.ClearPose();
+            Simulate(1);
+            Assert.AreEqual(1, log.FindAll(entry => entry != "after").Count);
+        }
+
+        [Test]
+        public void ThePoseIsOnlyClearedWithTheLastPosedBone()
+        {
+            Character character = Grabbable();
+            Transform[] side = NewLine(character.Hair[0], "Side 1", "Side 2");
+            PoseSecondBone(character);
+            var bones = new List<Transform>();
+            character.Chain.GetBones(bones);
+            ChainPose pose = character.Chain.CapturePose();
+            pose.Bones.Add(new BonePose { Bone = bones.IndexOf(side[0]), Rotation = Turned(30f) });
+            character.Chain.ApplyPose(pose);
+            int cleared = 0;
+            character.Chain.PoseCleared += _ => cleared++;
+            Object.DestroyImmediate(character.Hair[1].gameObject);
+            Simulate(2);
+            Assert.AreEqual(0, cleared, "One is left.");
+            AssertPosed(true, character.Chain);
+            Object.DestroyImmediate(side[0].gameObject);
+            Simulate(2);
+            Assert.AreEqual(1, cleared);
+            AssertPosed(false, character.Chain);
+        }
+
+        [Test]
+        public void ThePoseIsClearedEachTimeItIsLost()
+        {
+            Character character = Grabbable();
+            NewLine(character.Hair[0], "Side 1", "Side 2");
+            PoseSecondBone(character);
+            int cleared = 0;
+            character.Chain.PoseCleared += _ => cleared++;
+            for (int i = 1; i <= 2; i++)
+            {
+                character.Chain.Ignored = new[] { character.Hair[1] };
+                Simulate(2);
+                Assert.AreEqual(i, cleared);
+                character.Chain.Ignored = null;
+                Simulate(2);
+                Assert.AreEqual(i, cleared);
+                AssertPosed(true, character.Chain);
+            }
+        }
+
+        // Applied before anyone knew which bones the chain has.
+        [Test]
+        public void APoseWithoutAnyOfTheBonesIsClearedAgain()
+        {
+            Character character = Grabbable();
+            character.Chain.CanBePosed = true;
+            var log = new List<string>();
+            character.Chain.Posed += _ => log.Add("posed");
+            character.Chain.PoseCleared += _ => log.Add("cleared");
+            var pose = new ChainPose();
+            pose.Bones.Add(new BonePose { Bone = 10, Rotation = Turned(30f) });
+            character.Chain.ApplyPose(pose);
+            Assert.IsTrue(character.Chain.IsPosed);
+            Simulate(2);
+            Assert.IsFalse(character.Chain.IsPosed);
+            CollectionAssert.AreEqual(new[] { "posed", "cleared" }, log);
+        }
+
+        [Test]
+        public void NothingIsClearedWithTheWholeChain([Values("Chain", "Bones", "Character", "Switched off")] string what)
+        {
+            // Without another one, the simulation would end.
+            Grabbable("Other");
+            Character character = Grabbable();
+            if (what == "Bones")
+            {
+                // On another object, so that it stays.
+                Object.DestroyImmediate(character.Chain);
+                character.Chain = character.Head.gameObject.AddComponent<YaspChain>();
+                character.Chain.Root = character.Hair[0];
+            }
+            PoseSecondBone(character);
+            YaspChain chain = character.Chain;
+            int cleared = 0;
+            chain.PoseCleared += _ => cleared++;
+            if (what == "Switched off") chain.enabled = false;
+            else Object.DestroyImmediate(what == "Chain" ? chain : what == "Bones" ? (Object)character.Hair[0].gameObject : character.Body.gameObject);
+            Simulate(2);
+            Assert.AreEqual(0, cleared);
+            Assert.AreEqual(what == "Switched off", Driver.Hands.IsPosed(chain));
+            if (what != "Bones") return;
+            chain.Root = NewLine(character.Head, "New 1", "New 2")[0];
+            Simulate(2);
+            Assert.AreEqual(0, cleared, "It had no pose any more.");
+        }
+
+        [Test]
         public void PosingNeedsCanBePosed([Values(false, true)] bool canBePosed)
         {
             Character character = Grabbable();
