@@ -289,6 +289,7 @@ namespace YanK.Yasp
                 Carried = _carried,
                 Jumped = data.Jumped,
                 JumpDistance = data.JumpDistance,
+                Origin = data.Origin,
                 DeltaTime = deltaTime
             }.Schedule(read);
         }

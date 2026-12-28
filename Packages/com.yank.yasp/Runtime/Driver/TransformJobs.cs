@@ -16,6 +16,9 @@ namespace YanK.Yasp
         // The last pose that something else gave it.
         Animated,
 
+        // The same, but only constraints control it. They go on from whatever has just been written there (C14 in constraints.md).
+        Constrained,
+
         Rest
     }
 
@@ -158,9 +161,9 @@ namespace YanK.Yasp
     [BurstCompile]
     internal struct TakeInputJob : IJob
     {
-        // For each number of a rotation. Setting one normalizes it again. So something that only writes back what it has read, like some
-        // animation tools do, can still change the last bits.
-        private const float kSameRotation = 1e-6f;
+        // For each number of a position, as a part of the largest one on the way through the world. Below 10 objects at random places, which
+        // all round again, up to 3.2e-6 of it was lost.
+        private const float kLostPosition = 4e-6f;
 
         [ReadOnly] public NativeArray<Bone> Bones;
         [ReadOnly] public NativeArray<WorldObject> WorldObjects;
@@ -186,6 +189,9 @@ namespace YanK.Yasp
         // Of each node.
         public NativeArray<bool> Jumped;
         public float JumpDistance;
+
+        // World is relative to it.
+        public float3 Origin;
 
         // Of the frame. Only for MovedRoots.
         public float DeltaTime;
@@ -221,22 +227,58 @@ namespace YanK.Yasp
                 LocalPose scene = Scene[i];
                 LocalPose animated = Animated[i];
                 PoseParts blended = Nodes[bone.Node].Blended;
-                AnimatedParts[bone.Node] = FindAnimated(scene, Written[i], ref animated);
+                PoseParts parts = FindAnimated(scene, Written[i], ref animated);
 
-                // Taking its own result for the animated pose, a constraint would go a little further in every frame.
-                bool isOwn = math.all(math.abs(scene.Rotation.value - Written[i].Rotation.value) <= kSameRotation);
-                if (isOwn && (blended & PoseParts.Rotation) != 0) animated.Rotation = Animated[i].Rotation;
+                // Something can also write back what it has read, like an IK without any weight. Taking that for the animated pose, a chain
+                // would swing around the shape that it had at that moment, and a constraint would go a little further in every frame.
+                PoseParts own = parts == PoseParts.None ? parts : FindWrittenBack(bone.Node, parts, scene, Written[i], Animated[i]);
+                animated = Replace(animated, Animated[i], own);
                 Animated[i] = animated;
                 LocalPose input = animated;
                 if (bone.Input == BoneInput.Scene) input = scene;
+                else if (bone.Input == BoneInput.Constrained) input = Replace(animated, scene, own & ~blended);
                 else if (bone.Input == BoneInput.Rest)
                 {
                     // Chains don't change the scale, so it always belongs to something else. What a constraint blends with the animation
                     // needs that even if the chain doesn't.
                     input = Replace(Rest[bone.Node], animated, PoseParts.Scale | blended);
                 }
+                else parts &= ~own;
+                AnimatedParts[bone.Node] = parts;
                 InputLocal[bone.Node] = Normalize(input);
             }
+        }
+
+        // Which of these parts are still what the simulation wrote, apart from what is lost when something reads them and sets them again.
+        // Where that is the animated pose too, the simulation hasn't moved the bone. Then it doesn't matter which one this is, and it counts as
+        // an animation. Otherwise something that adds very little to it in every frame would never get anywhere. Nothing calculates with a local
+        // scale on the way.
+        private PoseParts FindWrittenBack(int node, PoseParts parts, in LocalPose scene, in LocalPose written, in LocalPose animated)
+        {
+            var own = PoseParts.None;
+            if ((parts & PoseParts.Rotation) != 0 && IsSameTurn(scene.Rotation, written.Rotation) && !IsSameTurn(written.Rotation, animated.Rotation))
+                own |= PoseParts.Rotation;
+            if ((parts & PoseParts.Position) == 0) return own;
+            float3 loss = FindLoss(Nodes[node].Parent, written.Position);
+            if (math.all(math.abs(scene.Position - written.Position) <= loss) && math.any(math.abs(written.Position - animated.Position) > loss))
+                own |= PoseParts.Position;
+            return own;
+        }
+
+        // The same numbers as for a first bone, about 0.001 degrees. Through the world, up to 1e-6 was lost below 60 objects. Through angles it was
+        // up to 7e-6 for a bone half a degree from straight up, and half of them got the other sign.
+        private static bool IsSameTurn(quaternion a, quaternion b) => MovedRoot.IsSame(a, b) || MovedRoot.IsSame(a, new quaternion(-b.value));
+
+        // How much a local position can change on its way to the world and back. It is rounded wherever it goes through, so that depends on how
+        // far from the center of the world this is. Nothing comes back along an axis without any size.
+        private float3 FindLoss(int parent, float3 position)
+        {
+            if (parent < 0) return 0f;
+            float3x3 axes = World[parent].Linear;
+            float largest = math.cmax(math.abs(math.mul(axes, position)));
+            for (int node = parent; node >= 0; node = Nodes[node].Parent) largest = math.max(largest, math.cmax(math.abs(World[node].Position + Origin)));
+            var scale = new float3(math.length(axes.c0), math.length(axes.c1), math.length(axes.c2));
+            return math.select(kLostPosition * largest / scale, 0f, scale == 0f);
         }
 
         private float3 Movement(int index)

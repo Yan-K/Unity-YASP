@@ -1060,7 +1060,7 @@ namespace YanK.Yasp
             _inputsChanged = false;
             _link.ClearInputs();
             for (int i = 0; i < _constraints.Length; i++)
-                if (_constraints[i].Active) _link.SetInput(Sim.NodeIndex(Description.Simulation.Constraints[i].Target), BoneInput.Animated);
+                if (_constraints[i].Active) _link.SetInput(Sim.NodeIndex(Description.Simulation.Constraints[i].Target), BoneInput.Constrained);
 
             // When chains share a bone, one that says it is animated is enough.
             SetInputs(false, BoneInput.Rest);

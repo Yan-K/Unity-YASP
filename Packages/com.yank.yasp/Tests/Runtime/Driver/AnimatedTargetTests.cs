@@ -72,7 +72,26 @@ namespace YanK.Yasp.Tests.Driver
             for (int i = 0; i < targets.Length; i++)
             {
                 Assert.IsTrue(positions[i].Equals(targets[i].localPosition), targets[i].name);
-                Assert.IsTrue(rotations[i].Equals(targets[i].localRotation), targets[i].name);
+
+                // Without any weight, what is written back is the animated pose, so it stays as the other script has rounded it.
+                if (i % 4 == 0) Assert.Less(math.length(((quaternion)rotations[i]).value - ((quaternion)targets[i].localRotation).value), 1e-6f, targets[i].name);
+                else Assert.IsTrue(rotations[i].Equals(targets[i].localRotation), targets[i].name);
+            }
+        }
+
+        // That changes the position too, and more of it the further away the world has its center.
+        [Test]
+        public void NothingAddsUpThroughTheWorld([Values(0f, kWeight, 1f)] float weight, [Values(0f, 20f)] float place)
+        {
+            _constraint.Weight = weight;
+            _top.localPosition = new Vector3(place, 0f, -place);
+            _top.localRotation = quaternion.Euler(0.3f, -0.8f, 0.1f);
+            YaspSimulation.Simulate(kStep);
+            for (int frame = 0; frame < 200; frame++)
+            {
+                _target.SetPositionAndRotation(_target.position, _target.rotation);
+                YaspSimulation.Simulate(kStep);
+                AssertBlended(kOwn, kOwnTurn, weight, $"Frame {frame}:");
             }
         }
 
