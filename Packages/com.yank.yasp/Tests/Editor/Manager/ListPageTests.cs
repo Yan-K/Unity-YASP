@@ -90,8 +90,8 @@ namespace YanK.Yasp.Editor.Tests.Manager
             Assert.AreEqual("(Capsule)", colliders.KindOf(_hand));
             ConstraintsPage constraints = Show<ConstraintsPage>();
             CollectionAssert.AreEqual(new YaspConstraint[] { hat, eye }, constraints.All);
-            Assert.AreEqual("Parent", constraints.KindOf(hat));
-            Assert.AreEqual("Aim", constraints.KindOf(eye));
+            Assert.AreEqual("(Parent)", constraints.KindOf(hat));
+            Assert.AreEqual("(Aim)", constraints.KindOf(eye));
             Assert.AreSame(_character, chains.PathRoot);
         }
 
@@ -140,6 +140,16 @@ namespace YanK.Yasp.Editor.Tests.Manager
             CollidersPage page = Show<CollidersPage>();
             page.Search = search;
             CollectionAssert.AreEqual(new[] { _head }, page.Shown);
+        }
+
+        [Test]
+        public void TheSearchFindsKindsOfConstraints([Values("aim", "(Aim)", "eye aim")] string search)
+        {
+            New("Hat", _character).gameObject.AddComponent<YaspParentConstraint>();
+            YaspAimConstraint eye = New("Eye", _character).gameObject.AddComponent<YaspAimConstraint>();
+            ConstraintsPage page = Show<ConstraintsPage>();
+            page.Search = search;
+            CollectionAssert.AreEqual(new YaspConstraint[] { eye }, page.Shown);
         }
 
         // As in the Hierarchy. The Inspector below changes all of them.

@@ -11,7 +11,8 @@ namespace YanK.Yasp.Editor
 
         protected override string Count(int shown, int all) => UiText.ConstraintCount(shown, all);
 
-        protected internal override string KindOf(YaspConstraint constraint) => UiText.ConstraintKind(constraint.GetType());
+        // In brackets like the shapes of colliders: it comes right after the name.
+        protected internal override string KindOf(YaspConstraint constraint) => UiText.InBrackets(UiText.ConstraintKind(constraint.GetType()));
 
         protected override bool HasKinds => true;
 
