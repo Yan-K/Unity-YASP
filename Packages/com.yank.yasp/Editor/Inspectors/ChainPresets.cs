@@ -19,15 +19,23 @@ namespace YanK.Yasp.Editor
         // Those that come with YASP, those of the project, and Save as New Preset, with lines between them. Save: null while it can't.
         public static List<MenuChoice> Choices(Action<YaspPreset> apply, Action save)
         {
-            ILookup<bool, YaspPreset> presets = AssetDatabase.FindAssets("t:" + nameof(YaspPreset))
+            YaspPreset[] all = AssetDatabase.FindAssets("t:" + nameof(YaspPreset))
                 .Select(guid => AssetDatabase.LoadAssetAtPath<YaspPreset>(AssetDatabase.GUIDToAssetPath(guid)))
                 .Where(preset => preset != null)
-                .OrderBy(preset => preset.name)
-                .ToLookup(preset => AssetDatabase.GetAssetPath(preset).StartsWith(BuiltInFolder, StringComparison.Ordinal));
+                .OrderBy(preset => preset.name).ThenBy(AssetDatabase.GetAssetPath, StringComparer.Ordinal)
+                .ToArray();
+            ILookup<bool, YaspPreset> presets = all.ToLookup(preset => AssetDatabase.GetAssetPath(preset).StartsWith(BuiltInFolder, StringComparison.Ordinal));
+            // Those of the project say their folder where another one has the same name, also one that comes with YASP.
+            string NameOf(YaspPreset preset, bool isBuiltIn)
+            {
+                if (isBuiltIn || all.Count(other => other.name == preset.name) == 1) return preset.name;
+                string path = AssetDatabase.GetAssetPath(preset);
+                return UiText.WithPath(preset.name, path.Substring(0, path.LastIndexOf('/')));
+            }
             var choices = new List<MenuChoice>();
             foreach (bool isBuiltIn in new[] { true, false })
             {
-                foreach (YaspPreset preset in presets[isBuiltIn]) choices.Add(new MenuChoice(preset.name, false, () => apply(preset)));
+                foreach (YaspPreset preset in presets[isBuiltIn]) choices.Add(new MenuChoice(NameOf(preset, isBuiltIn), false, () => apply(preset)));
                 if (presets[isBuiltIn].Any()) choices.Add(MenuChoice.Line);
             }
             choices.Add(new MenuChoice(UiText.SavePreset, false, save));

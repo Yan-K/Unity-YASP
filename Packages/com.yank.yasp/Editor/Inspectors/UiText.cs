@@ -218,7 +218,13 @@ namespace YanK.Yasp.Editor
         // The title of the Inspector of several components of one kind.
         public static string Several(Type type, int count) => $"{ComponentName(type)} ({count})";
 
-        // A name in a menu that another one has too: where it is.
+        // What the list of the colliders and the menus say.
+        public static string Name(ColliderShape shape) => shape.ToString();
+
+        // One of several that look the same in a menu.
+        public static string OneOf(int number, int count) => $"{number} of {count}";
+
+        // A name in a menu that another one has too: where it is, or what else tells it apart.
         public static string WithPath(string name, string path) => string.IsNullOrEmpty(path) ? name : $"{name} ({path})";
 
         // Hints. One sentence about what is wrong, and one about what to do.

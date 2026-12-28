@@ -255,6 +255,51 @@ namespace YanK.Yasp.Editor.Tests.Manager
             CollectionAssert.AreEqual(new[] { "Hand", "Head" }, ListRules.MenuNames(new[] { left, head }, character));
         }
 
+        // On the same object the place is the same, so it says the shape instead.
+        [Test]
+        public void MenusTellCollidersOnOneObjectApart()
+        {
+            Transform character = New("Character"), armature = New("Armature", character);
+            YaspCollider ball = NewCollider("Head", armature), capsule = AddCollider(ball, ColliderShape.Capsule), hand = NewCollider("Hand", armature);
+            CollectionAssert.AreEqual(new[] { "Head (Sphere)", "Head (Capsule)", "Hand" }, ListRules.MenuNames(new[] { ball, capsule, hand }, character));
+
+            // Only where the place doesn't say it already.
+            YaspCollider other = NewCollider("Head", New("Statue", character));
+            CollectionAssert.AreEqual(
+                new[] { "Head (Armature, Sphere)", "Head (Armature, Capsule)", "Head (Statue)" }, ListRules.MenuNames(new[] { ball, capsule, other }, character));
+
+            // With the same shape: numbers in the order of the Inspector, whatever the order of the menu.
+            YaspCollider second = AddCollider(ball, ColliderShape.Sphere);
+            CollectionAssert.AreEqual(
+                new[] { "Head (Sphere, 2 of 2)", "Head (Capsule)", "Head (Sphere, 1 of 2)" }, ListRules.MenuNames(new[] { second, capsule, ball }, character));
+            CollectionAssert.AreEqual(new[] { "Head (2 of 2)", "Head (1 of 2)" }, ListRules.MenuNames(new[] { second, ball }, character));
+        }
+
+        // Several chains or colliders on one object are often for different ones.
+        [Test]
+        public void MenusSayWhichObjectEachOneIsFor()
+        {
+            Transform character = New("Character"), physics = New("Physics", character);
+            YaspChain[] chains = { AddChain(physics, null), AddChain(physics, New("Hair L", character)), AddChain(physics, New("Hair R", character)) };
+            CollectionAssert.AreEqual(new[] { "Physics", "Physics (Hair L)", "Physics (Hair R)" }, ListRules.MenuNames(chains, character));
+
+            YaspCollider chest = NewCollider("Colliders", character), hips = AddCollider(chest, ColliderShape.Sphere);
+            chest.Root = New("Chest", character);
+            hips.Root = New("Hips", character);
+            CollectionAssert.AreEqual(new[] { "Colliders (Chest)", "Colliders (Hips)" }, ListRules.MenuNames(new[] { chest, hips }, character));
+        }
+
+        // Two objects with the same name below the same one.
+        [Test]
+        public void MenusNumberWhatLooksTheSame()
+        {
+            Transform character = New("Character"), head = New("Head", character);
+            YaspChain[] chains = { AddChain(New("Hair", head), null), AddChain(New("Hair", head), null), AddChain(New("Tail", head), null) };
+            CollectionAssert.AreEqual(new[] { "Hair (1 of 2)", "Hair (2 of 2)", "Tail" }, ListRules.MenuNames(chains, character));
+            chains[1].transform.SetSiblingIndex(0);
+            CollectionAssert.AreEqual(new[] { "Hair (2 of 2)", "Hair (1 of 2)", "Tail" }, ListRules.MenuNames(chains, character));
+        }
+
         [Test]
         public void TheCollidersOfSeveralChains()
         {
@@ -286,6 +331,16 @@ namespace YanK.Yasp.Editor.Tests.Manager
             ((IVersionedData)newer).DataVersion = 99;
             Object.DestroyImmediate(deleted.gameObject);
             CollectionAssert.AreEqual(new[] { chain }, ListRules.Changeable(new[] { newer, chain, null, deleted, chain }));
+        }
+
+        // The Inspector shows them gray, for example what is in a file that is locked.
+        [Test]
+        public void LockedChainsArentChanged()
+        {
+            YaspChain chain = NewComponent<YaspChain>(), locked = NewComponent<YaspChain>(), onLocked = NewComponent<YaspChain>();
+            locked.hideFlags = HideFlags.NotEditable;
+            onLocked.gameObject.hideFlags = HideFlags.NotEditable;
+            CollectionAssert.AreEqual(new[] { chain }, ListRules.Changeable(new[] { locked, chain, onLocked }));
         }
 
         [Test]
@@ -340,5 +395,20 @@ namespace YanK.Yasp.Editor.Tests.Manager
         }
 
         private YaspCollider NewCollider(string name, Transform parent) => New(name, parent).gameObject.AddComponent<YaspCollider>();
+
+        // Another one on the same object.
+        private static YaspCollider AddCollider(YaspCollider beside, ColliderShape shape)
+        {
+            var collider = beside.gameObject.AddComponent<YaspCollider>();
+            collider.Shape = shape;
+            return collider;
+        }
+
+        private static YaspChain AddChain(Transform on, Transform root)
+        {
+            var chain = on.gameObject.AddComponent<YaspChain>();
+            chain.Root = root;
+            return chain;
+        }
     }
 }

@@ -57,8 +57,8 @@ namespace YanK.Yasp.Editor
         }
 
         // Not when a newer version of YASP saved it, or when it is locked.
-        public static bool CanChange(YaspCollider collider) =>
-            collider != null && !collider.IsFromNewerVersion && ((collider.hideFlags | collider.gameObject.hideFlags) & HideFlags.NotEditable) == 0;
+        public static bool CanChange(YaspComponent component) =>
+            component != null && !component.IsFromNewerVersion && ((component.hideFlags | component.gameObject.hideFlags) & HideFlags.NotEditable) == 0;
     }
 
     internal static class PartRows
@@ -97,12 +97,24 @@ namespace YanK.Yasp.Editor
                 free.Remove(other);
             }
 
+            Choice WantOf(PartRow row) => (int)row.Part < wanted.Count ? wanted[(int)row.Part] : Choice.Unset;
+            // An adjusted one doesn't say which part it is for. So a part that isn't wanted leaves it to one on the same bone that has none,
+            // instead of removing it.
+            foreach (PartRow row in rows)
+            {
+                if (row.State != PartState.Adjusted || WantOf(row) != Choice.Off) continue;
+                PartRow other = rows.FirstOrDefault(r => r.Bone == row.Bone && r.Collider == null && WantOf(r) != Choice.Off);
+                if (other == null) continue;
+                (other.Collider, other.State) = (row.Collider, row.State);
+                (row.Collider, row.State) = (null, PartState.None);
+            }
+
             // A list that Body Setup placed in before starts with only what is there. A new one with every part.
             bool hasPlaced = rows.Any(row => row.State == PartState.Placed);
             foreach (PartRow row in rows)
             {
                 int i = (int)row.Part;
-                Choice want = i < wanted.Count ? wanted[i] : Choice.Unset, globally = i < global.Count ? global[i] : Choice.Unset;
+                Choice want = WantOf(row), globally = i < global.Count ? global[i] : Choice.Unset;
                 row.IsWanted = want == Choice.Unset ? row.Collider != null || !hasPlaced : want == Choice.On;
                 row.IsGlobal = row.Collider != null ? row.Collider.IsGlobal : globally == Choice.Unset ? BodyParts.IsGlobalByDefault(row.Part) : globally == Choice.On;
             }

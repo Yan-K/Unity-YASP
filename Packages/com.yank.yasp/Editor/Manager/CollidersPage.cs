@@ -16,6 +16,9 @@ namespace YanK.Yasp.Editor
 
         protected override string Count(int shown, int all) => UiText.ColliderCount(shown, all);
 
+        // Several can be on one object, for example two parts of the Body tab.
+        protected internal override string KindOf(YaspCollider collider) => UiText.Name(collider.Shape);
+
         protected override void AddActions(VisualElement line)
         {
             _addToChains = YaspUI.Opener(UiText.AddToChains, () => ListScope.Menu(ChainChoices()), UiText.AddToChainsTooltip);

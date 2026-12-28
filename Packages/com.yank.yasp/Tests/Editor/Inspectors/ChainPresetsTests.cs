@@ -11,10 +11,14 @@ namespace YanK.Yasp.Editor.Tests.Inspectors
 {
     public class ChainPresetsTests : SceneFixture
     {
-        private const string kPath = "Assets/YaspPresetTest.asset";
+        private const string kPath = "Assets/YaspPresetTest.asset", kFolder = "Assets/YaspPresetTestFolder";
 
         [TearDown]
-        public void DeleteFile() => AssetDatabase.DeleteAsset(kPath);
+        public void DeleteFiles()
+        {
+            AssetDatabase.DeleteAsset(kPath);
+            AssetDatabase.DeleteAsset(kFolder);
+        }
 
         [Test]
         public void ApplyingASavedPresetCopiesEverySetting()
@@ -200,6 +204,27 @@ namespace YanK.Yasp.Editor.Tests.Inspectors
             Assert.AreEqual(ChainPresets.BuiltInFolder + "Hair.asset", AssetDatabase.GetAssetPath(applied));
             choices.Last().Do?.Invoke();
             Assert.AreEqual(canSave, isSaved);
+        }
+
+        // Those of the project say their folder where another one has the same name, also one that comes with YASP. That one doesn't.
+        [Test]
+        public void TheMenuTellsPresetsWithTheSameNameApart()
+        {
+            AssetDatabase.CreateFolder("Assets", kFolder.Substring("Assets/".Length));
+            string[] paths = { kFolder + "/Hair.asset", kPath, kFolder + "/YaspPresetTest.asset", kFolder + "/YaspPresetTestOther.asset" };
+            using (var chain = new SerializedObject(NewComponent<YaspChain>()))
+                foreach (string path in paths) ChainPresets.Save(chain, path);
+            YaspPreset applied = null;
+            List<MenuChoice> choices = ChainPresets.Choices(preset => applied = preset, null);
+            CollectionAssert.AreEqual(new[] { "Ears", "Hair", "Skirt", "Tail" }, choices.Take(4).Select(choice => choice.Name));
+            string[] names = { $"Hair ({kFolder})", "YaspPresetTest (Assets)", $"YaspPresetTest ({kFolder})", "YaspPresetTestOther" };
+            MenuChoice[] added = choices.Skip(5).Where(choice => names.Contains(choice.Name)).ToArray();
+            CollectionAssert.AreEqual(names, added.Select(choice => choice.Name));
+            for (int i = 0; i < paths.Length; i++)
+            {
+                added[i].Do();
+                Assert.AreEqual(paths[i], AssetDatabase.GetAssetPath(applied));
+            }
         }
 
         // No value here is a default, and all are in range.

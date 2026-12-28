@@ -6,6 +6,7 @@ using Unity.Mathematics;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.TestTools;
+using UnityEngine.UIElements;
 
 namespace YanK.Yasp.Editor.Tests.Manager
 {
@@ -131,6 +132,24 @@ namespace YanK.Yasp.Editor.Tests.Manager
             Assert.IsNull(notice.Text);
         }
 
+        // Also when the clothes with the chain are switched off now, as they are missing the collider when they are switched on again.
+        [Test]
+        public void RemovingSaysThatAChainHasTheCollider([Values] bool isActive)
+        {
+            BodyPage page = OpenBody();
+            BodySetupActions.Apply(page.Rows);
+            page.Refresh();
+            YaspChain skirt = NewLine(Bone("Hips"), "Skirt", "Skirt End")[0].gameObject.AddComponent<YaspChain>();
+            skirt.Colliders = new[] { page.Rows[(int)BodyPart.LeftThigh].Collider };
+            skirt.gameObject.SetActive(isActive);
+            page.Refresh();
+            CollectionAssert.IsEmpty(page.Query<HelpBox>().ToList());
+
+            BodySetupMemory.instance.For(_root).Wanted[(int)BodyPart.LeftThigh] = Choice.Off;
+            page.Refresh();
+            CollectionAssert.AreEqual(new[] { UiText.StaysInLists(1) }, page.Query<HelpBox>().ToList().Select(box => box.text));
+        }
+
         // Read/Write on, with weights and blendshapes: the same as the plain samples.
         [Test]
         public void ReadsTheWeights()
@@ -230,6 +249,39 @@ namespace YanK.Yasp.Editor.Tests.Manager
         [TestCase(50f, 0.01f)]
         public void BlendshapesCount(float weight, float thicker)
         {
+            AddThickerThighs();
+            _renderer.SetBlendShapeWeight(0, weight);
+            BodyShape thigh = Measure(out _)[(int)BodyPart.LeftThigh];
+            Assert.AreEqual(kThigh + thicker, World(Bone("Left Thigh"), thigh).Radius, 0.002f);
+        }
+
+        // The page only reads the meshes again when they are different. The one that the user chose counts too when it isn't below the root
+        // object, for example when that is only the armature.
+        [Test]
+        public void AMeshOutsideOfTheRootObjectIsReadAgain()
+        {
+            AddThickerThighs();
+            _renderer.transform.SetParent(null, true);
+            BodyPage page = OpenBody();
+            BodySetupMemory.instance.For(_root).BodyMesh = _renderer;
+            page.Refresh();
+            float Radius() => World(Bone("Left Thigh"), page.Rows[(int)BodyPart.LeftThigh].Shape).Radius;
+            Assert.AreEqual(kThigh, Radius(), 0.002f);
+            _renderer.SetBlendShapeWeight(0, 100f);
+            page.Refresh();
+            Assert.AreEqual(kThigh + 0.02f, Radius(), 0.002f);
+
+            // Another mesh without the blendshape.
+            Mesh plain = Track(Object.Instantiate(_renderer.sharedMesh));
+            plain.ClearBlendShapes();
+            _renderer.sharedMesh = plain;
+            page.Refresh();
+            Assert.AreEqual(kThigh, Radius(), 0.002f);
+        }
+
+        // A blendshape that makes the thighs 2 cm thicker.
+        private void AddThickerThighs()
+        {
             Mesh mesh = _renderer.sharedMesh;
             Vector3[] deltas = new Vector3[mesh.vertexCount], vertices = mesh.vertices;
             BoneWeight[] weights = mesh.boneWeights;
@@ -242,9 +294,6 @@ namespace YanK.Yasp.Editor.Tests.Manager
                 deltas[v] = _root.InverseTransformVector((point - closest).normalized * 0.02f);
             }
             mesh.AddBlendShapeFrame("Thicker", 100f, deltas, null, null);
-            _renderer.SetBlendShapeWeight(0, weight);
-            BodyShape thigh = Measure(out _)[(int)BodyPart.LeftThigh];
-            Assert.AreEqual(kThigh + thicker, World(Bone("Left Thigh"), thigh).Radius, 0.002f);
         }
 
         // The Avatar says which bones they are, whatever their names. Also while the Animator is switched off.

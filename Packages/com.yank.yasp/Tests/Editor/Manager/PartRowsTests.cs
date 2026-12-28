@@ -183,14 +183,57 @@ namespace YanK.Yasp.Editor.Tests.Manager
         [Test]
         public void TwoPartsOnOneBone()
         {
-            var chosen = new Transform[BodyParts.Count];
-            chosen[(int)BodyPart.Chest] = Bone("Hips");
-            BodyBones bones = BodyBones.Find(_root, true, chosen);
+            BodyBones bones = ChestOnTheHips();
             Place(Rows(bones));
             Assert.AreEqual(2, Bone("Hips").GetComponentsInChildren<YaspCollider>(true).Count(c => c.gameObject == Bone("Hips").gameObject));
             List<PartRow> rows = Rows(bones);
             Assert.AreNotSame(rows[(int)BodyPart.Chest].Collider, rows[(int)BodyPart.Hips].Collider);
             Assert.IsTrue(rows.All(row => row.State == PartState.Placed));
+        }
+
+        // The user only wanted the hips and changed their collider. It isn't taken for the one of the chest, which is on the same bone and
+        // comes first, and which Place would remove.
+        [TestCase(true)]
+        [TestCase(false)]
+        public void AnAdjustedColliderStaysWithThePartThatIsWanted(bool isChosen)
+        {
+            BodyBones bones = ChestOnTheHips();
+            _wanted[(int)BodyPart.Chest] = Choice.Off;
+            Place(Rows(bones));
+            YaspCollider own = Rows(bones)[(int)BodyPart.Hips].Collider;
+            own.Radius *= 1.5f;
+            own.IsGlobal = true;
+            if (isChosen) _wanted[(int)BodyPart.Hips] = Choice.On;
+
+            List<PartRow> rows = Rows(bones);
+            PartRow chest = rows[(int)BodyPart.Chest], hips = rows[(int)BodyPart.Hips];
+            Assert.AreSame(own, hips.Collider);
+            Assert.AreEqual(PartState.Adjusted, hips.State);
+            Assert.IsTrue(hips.IsWanted && hips.IsGlobal);
+            Assert.IsNull(chest.Collider);
+            Assert.AreEqual(PartState.None, chest.State);
+            Assert.IsFalse(rows.Any(row => row.IsToPlace || row.IsToRemove));
+
+            // Neither is wanted any more: it goes.
+            _wanted[(int)BodyPart.Hips] = Choice.Off;
+            Assert.AreSame(own, Rows(bones).Single(row => row.IsToRemove).Collider);
+        }
+
+        // Both are there and changed: unchecking the chest removes the one of the chest.
+        [Test]
+        public void UncheckingOneOfTwoAdjustedOnOneBoneRemovesItsOwn()
+        {
+            BodyBones bones = ChestOnTheHips();
+            Place(Rows(bones));
+            List<PartRow> placed = Rows(bones);
+            YaspCollider chest = placed[(int)BodyPart.Chest].Collider, hips = placed[(int)BodyPart.Hips].Collider;
+            chest.Radius *= 1.5f;
+            hips.Radius *= 1.5f;
+            _wanted[(int)BodyPart.Chest] = Choice.Off;
+            List<PartRow> rows = Rows(bones);
+            Assert.AreSame(chest, rows.Single(row => row.IsToRemove).Collider);
+            Assert.AreSame(hips, rows[(int)BodyPart.Hips].Collider);
+            Assert.IsFalse(rows.Any(row => row.IsToPlace));
         }
 
         [Test]
@@ -222,6 +265,13 @@ namespace YanK.Yasp.Editor.Tests.Manager
             PartRow calf = Rows().First(row => row.Part == BodyPart.LeftCalf);
             Assert.IsTrue(calf.HasNoLength);
             Assert.IsFalse(calf.IsToPlace);
+        }
+
+        private BodyBones ChestOnTheHips()
+        {
+            var chosen = new Transform[BodyParts.Count];
+            chosen[(int)BodyPart.Chest] = Bone("Hips");
+            return BodyBones.Find(_root, true, chosen);
         }
 
         private List<PartRow> Rows(BodyBones bones = null)

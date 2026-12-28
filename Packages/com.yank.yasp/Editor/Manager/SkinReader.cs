@@ -10,14 +10,21 @@ namespace YanK.Yasp.Editor
     // to the closest bone.
     internal static class SkinReader
     {
+        // The ones that Read reads: all below the root object, and the one that the user chose, wherever it is.
+        public static List<SkinnedMeshRenderer> Skins(Transform root, SkinnedMeshRenderer chosen)
+        {
+            var skins = new List<SkinnedMeshRenderer>();
+            if (root == null) return skins;
+            root.GetComponentsInChildren(true, skins);
+            if (chosen != null && !skins.Contains(chosen)) skins.Add(chosen);
+            return skins;
+        }
+
         public static List<(SkinnedMeshRenderer Renderer, SkinSample Sample)> Read(BodyBones bones, SkinnedMeshRenderer chosen)
         {
             var samples = new List<(SkinnedMeshRenderer, SkinSample)>();
-            if (bones.Root == null) return samples;
-            var skins = new List<SkinnedMeshRenderer>(bones.Root.GetComponentsInChildren<SkinnedMeshRenderer>(true));
-            if (chosen != null && !skins.Contains(chosen)) skins.Add(chosen);
             List<(Transform, Vector3, Vector3)> lines = null;
-            foreach (SkinnedMeshRenderer skin in skins)
+            foreach (SkinnedMeshRenderer skin in Skins(bones.Root, chosen))
             {
                 Mesh mesh = skin.sharedMesh;
                 if (mesh == null || mesh.vertexCount == 0) continue;

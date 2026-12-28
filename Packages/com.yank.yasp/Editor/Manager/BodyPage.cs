@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
-using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.UIElements;
@@ -185,16 +184,15 @@ namespace YanK.Yasp.Editor
             Transform root = RootObject;
             var now = new List<object> { root, choices.BodyMesh };
             for (int i = 0; i < BodyParts.Count; i++) now.Add(_bones[(BodyPart)i]);
-            if (root != null)
-                foreach (SkinnedMeshRenderer skin in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
-                {
-                    now.Add(skin);
-                    now.Add(skin.sharedMesh);
-                    Mesh mesh = skin.sharedMesh;
-                    if (mesh == null) continue;
-                    for (int i = 0; i < mesh.blendShapeCount; i++) now.Add(skin.GetBlendShapeWeight(i));
-                    if (!mesh.isReadable) now.Add(skin.transform.localToWorldMatrix);
-                }
+            foreach (SkinnedMeshRenderer skin in SkinReader.Skins(root, choices.BodyMesh))
+            {
+                now.Add(skin);
+                now.Add(skin.sharedMesh);
+                Mesh mesh = skin.sharedMesh;
+                if (mesh == null) continue;
+                for (int i = 0; i < mesh.blendShapeCount; i++) now.Add(skin.GetBlendShapeWeight(i));
+                if (!mesh.isReadable) now.Add(skin.transform.localToWorldMatrix);
+            }
             if (_samples.Any(s => s.Sample.BindPoses == null))
                 foreach (BodyPart part in BodyParts.All)
                     if (_bones[part] != null) now.Add(_bones[part].localToWorldMatrix);
@@ -260,11 +258,13 @@ namespace YanK.Yasp.Editor
             _resetAll.SetEnabled(inScene && _rows.Any(row => row.CanReset));
         }
 
+        // Also chains that are switched off, such as those of clothes that the character doesn't wear now.
         private static int ChainsListing(List<YaspCollider> removed)
         {
             if (removed.Count == 0) return 0;
-            return StageUtility.GetCurrentStageHandle().FindComponentsOfType<YaspChain>()
-                .Count(chain => chain.Colliders.Any(collider => collider != null && removed.Contains(collider)));
+            var chains = new List<YaspChain>();
+            ListScope.FindInScene(chains);
+            return chains.Count(chain => chain.Colliders.Any(collider => collider != null && removed.Contains(collider)));
         }
 
         public override void OnSceneGUI(SceneView view)

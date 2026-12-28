@@ -180,17 +180,45 @@ namespace YanK.Yasp.Editor
             return true;
         }
 
-        // The texts of menu items for components: the name of each object, and where it is when another one has the same name.
-        public static List<string> MenuNames<T>(IReadOnlyList<T> items, Transform root) where T : Component
+        // The texts of menu items for components: the name of each object. Those with the same name also say what tells them apart: where
+        // they are, then the shape of colliders, then the object that they are for. Those that still look the same are numbered in the order
+        // of the Hierarchy and the Inspector.
+        public static List<string> MenuNames<T>(IReadOnlyList<T> items, Transform root) where T : YaspComponent
         {
-            var counts = new Dictionary<string, int>();
-            foreach (T item in items) counts[item.name] = counts.TryGetValue(item.name, out int count) ? count + 1 : 1;
-            return items.Select(item => counts[item.name] > 1 ? UiText.WithPath(item.name, PathOf(item.transform, root)) : item.name).ToList();
+            var details = new string[items.Count];
+            string NameOf(int i) => UiText.WithPath(items[i].name, details[i]);
+            void Add(int i, string detail) => details[i] = string.IsNullOrEmpty(details[i]) ? detail : $"{details[i]}, {detail}";
+            List<int[]> Same() => Enumerable.Range(0, items.Count).GroupBy(NameOf).Select(same => same.ToArray()).Where(same => same.Length > 1).ToList();
+
+            foreach (Func<T, string> detailOf in new Func<T, string>[] { item => PathOf(item.transform, root), ShapeOf, SubjectOf })
+                foreach (int[] same in Same())
+                {
+                    string[] texts = same.Select(i => detailOf(items[i])).ToArray();
+                    if (texts.Distinct().Count() == 1) continue;
+                    for (int k = 0; k < same.Length; k++)
+                        if (texts[k].Length > 0) Add(same[k], texts[k]);
+                }
+            foreach (int[] same in Same())
+            {
+                List<T> order = same.Select(i => items[i].transform.root).Distinct().OrderBy(top => top.GetSiblingIndex())
+                    .SelectMany(top => top.GetComponentsInChildren<T>(true)).ToList();
+                int number = 0;
+                foreach (int i in same.OrderBy(i => order.IndexOf(items[i])).ToArray()) Add(i, UiText.OneOf(++number, same.Length));
+            }
+            return Enumerable.Range(0, items.Count).Select(NameOf).ToList();
         }
 
-        // The chains that a button for several of them changes. Those that a newer version of YASP saved stay as they are.
-        public static IEnumerable<YaspChain> Changeable(IEnumerable<YaspChain> chains) =>
-            chains.Where(chain => chain != null && !chain.IsFromNewerVersion).Distinct();
+        private static string ShapeOf(YaspComponent component) => component is YaspCollider collider ? UiText.Name(collider.Shape) : string.Empty;
+
+        // Empty when it is for its own object.
+        private static string SubjectOf(YaspComponent component)
+        {
+            Transform subject = component.Subject;
+            return subject == null || subject == component.transform ? string.Empty : subject.name;
+        }
+
+        // The chains that a button for several of them changes. Those that a newer version of YASP saved and locked ones stay as they are.
+        public static IEnumerable<YaspChain> Changeable(IEnumerable<YaspChain> chains) => chains.Where(chain => PartRow.CanChange(chain)).Distinct();
 
         // Whether every chain has the collider in its Colliders.
         public static bool AllHave(IEnumerable<YaspChain> chains, YaspCollider collider) => chains.All(chain => chain.Colliders.Contains(collider));

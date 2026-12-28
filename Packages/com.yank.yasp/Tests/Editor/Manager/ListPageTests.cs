@@ -83,7 +83,11 @@ namespace YanK.Yasp.Editor.Tests.Manager
             ChainsPage chains = Show<ChainsPage>();
             CollectionAssert.AreEqual(new[] { _left, _right }, chains.All);
             Assert.AreEqual("2 chains", chains.CountLabel.text);
-            CollectionAssert.AreEqual(new[] { _head, _hand }, Show<CollidersPage>().All);
+            CollidersPage colliders = Show<CollidersPage>();
+            CollectionAssert.AreEqual(new[] { _head, _hand }, colliders.All);
+            _hand.Shape = ColliderShape.Capsule;
+            Assert.AreEqual("Sphere", colliders.KindOf(_head));
+            Assert.AreEqual("Capsule", colliders.KindOf(_hand));
             ConstraintsPage constraints = Show<ConstraintsPage>();
             CollectionAssert.AreEqual(new YaspConstraint[] { hat, eye }, constraints.All);
             Assert.AreEqual("Parent", constraints.KindOf(hat));
