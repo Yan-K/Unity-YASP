@@ -408,6 +408,58 @@ namespace YanK.Yasp.Editor.Tests.Preview
             Assert.AreEqual(0f, _chain.Gravity.Value);
         }
 
+        // Such as to line it up again before Activate.
+        [Test]
+        public void TheObjectOfAConstraintThatIsOffCanBeMoved([Values] bool component)
+        {
+            var constraint = _hat.gameObject.AddComponent<YaspParentConstraint>();
+            constraint.Sources.Add(new ConstraintSource(_hair[2]));
+            Preview.Show(_body);
+            PlayFrames(10);
+            Assert.AreNotEqual(_original[Array.IndexOf(_all, _hat)], PreviewPoses.Read(_hat));
+            if (component) constraint.enabled = false;
+            else constraint.Active = false;
+            PlayFrames(1);
+            AssertOriginal(_hat);
+
+            Undo.IncrementCurrentGroup();
+            Undo.RecordObject(_hat, "Edit");
+            _hat.localPosition = new Vector3(3f, 2f, 1f);
+            _hat.localRotation = quaternion.RotateX(0.6f);
+            LocalPose edited = PreviewPoses.Read(_hat);
+            Undo.FlushUndoRecordObjects();
+            Undo.IncrementCurrentGroup();
+            PlayFrames(5);
+            Assert.AreEqual(edited, PreviewPoses.Read(_hat));
+
+            constraint.enabled = constraint.Active = true;
+            PlayFrames(1);
+            Assert.Less(math.distance(_hair[2].position, _hat.position), 1e-4f);
+            Assert.AreEqual(edited, Preview.ReadOriginal(_hat));
+            Preview.Stop();
+            Assert.AreEqual(edited, PreviewPoses.Read(_hat));
+            Undo.PerformUndo();
+            foreach (Transform bone in _all) AssertOriginal(bone);
+        }
+
+        // Whatever is still on writes over an edit in the next frame, as always.
+        [Test]
+        public void AnObjectThatSomethingElseMovesStaysPartOfThePreview()
+        {
+            Transform source = New("Source");
+            source.position = new Vector3(2f, 0f, 0f);
+            var constraint = _hair[0].gameObject.AddComponent<YaspPositionConstraint>();
+            constraint.Sources.Add(new ConstraintSource(source));
+            Preview.Show(_body);
+            PlayFrames(10);
+            constraint.Active = false;
+            PlayFrames(1);
+            _hair[0].localPosition += Vector3.one;
+            _hair[0].localRotation = quaternion.RotateX(0.6f);
+            PlayFrames(1);
+            StopAndCompare();
+        }
+
         // What the Activate button of a constraint does. PreviewSceneTests has the button itself.
         [Test]
         public void ActivateUsesThePosesOfTheScene()
@@ -499,6 +551,66 @@ namespace YanK.Yasp.Editor.Tests.Preview
             foreach (Transform other in _all.Where(other => other != moved)) AssertOriginal(other);
         }
 
+        // Also if only something above it is shown with another scale.
+        [Test]
+        public void MovedObjectsKeepTheScaleFromTheScene([Values] bool scaledAbove, [Values] bool afterAFrame)
+        {
+            Transform moved = NewScaled(scaledAbove, new Vector3(2f, 2f, 2f), out Transform above);
+            Preview.Show(_body);
+            PlayFrames(5);
+            Assert.Less(math.distance(6f, moved.lossyScale), 1e-4f);
+            moved.SetParent(_body, true);
+            Assert.Less(math.distance(6f, moved.localScale), 1e-4f);
+            if (afterAFrame) PlayFrames(3);
+            Preview.Stop();
+            Assert.Less(math.distance(2f, moved.localScale), 1e-4f);
+            Assert.Less(math.distance(new float3(0f, 2f, 0f), moved.localPosition), 1e-4f);
+            Assert.AreEqual(new Vector3(2f, 2f, 2f), above.localScale);
+        }
+
+        // The same as moving it without the preview, also where Unity can't keep the shape because it would be skewed.
+        [Test]
+        public void MovedObjectsKeepASkewedScaleFromTheScene([Values] bool scaledAbove, [Values] bool toTheTop)
+        {
+            Transform moved = NewScaled(scaledAbove, new Vector3(2f, 0.5f, 1.5f), out Transform above);
+            moved.localRotation = quaternion.Euler(0.3f, 0.5f, -0.7f);
+            moved.localScale = new Vector3(1f, 2f, 0.7f);
+            Transform parent = toTheTop ? null : _hat;
+            Transform twin = New("Twin", above);
+            PreviewPoses.WriteExactly(twin, PreviewPoses.Read(moved));
+            twin.SetParent(parent, true);
+            Preview.Show(_body);
+            PlayFrames(5);
+            moved.SetParent(parent, true);
+            Assert.Greater(math.distance(twin.localScale, moved.localScale), 0.1f);
+            Preview.Stop();
+            PoseAssert.Near(twin.localPosition, moved.localPosition, 1e-4f, "Position");
+            PoseAssert.Near(twin.localRotation, moved.localRotation, 1e-4f, "Rotation");
+            PoseAssert.Near(twin.localScale, moved.localScale, 1e-4f, "Scale");
+        }
+
+        [Test]
+        public void TheScaleOfAMovedObjectCanBeUndoneAndDoneAgain([Values] bool scaledAbove)
+        {
+            Transform moved = NewScaled(scaledAbove, new Vector3(2f, 2f, 2f), out Transform above);
+            LocalPose original = PreviewPoses.Read(moved);
+            Preview.Show(_body);
+            PlayFrames(5);
+            Undo.IncrementCurrentGroup();
+            Undo.SetTransformParent(moved, _body, "Move");
+            Undo.IncrementCurrentGroup();
+            PlayFrames(3);
+            Undo.PerformUndo();
+            Assert.AreSame(above, moved.parent);
+            Assert.AreEqual(original, Preview.ReadOriginal(moved));
+            PlayFrames(3);
+            Undo.PerformRedo();
+            PlayFrames(3);
+            Preview.Stop();
+            Assert.AreSame(_body, moved.parent);
+            Assert.Less(math.distance(2f, moved.localScale), 1e-4f);
+        }
+
         [Test]
         public void MovingABoneCanBeUndone([Values(0, 1)] int bone, [Values] bool afterAFrame, [Values] bool afterTheEnd)
         {
@@ -532,6 +644,21 @@ namespace YanK.Yasp.Editor.Tests.Preview
             Preview.Stop();
             Assert.AreSame(_body, moved.parent);
             Assert.Less(math.distance(position, moved.position), 1e-4f);
+        }
+
+        // An object that the preview moves, below one with a scale. A constraint shows one of them three times as large.
+        private Transform NewScaled(bool scaledAbove, Vector3 scale, out Transform above)
+        {
+            above = New("Above", _body);
+            above.localScale = scale;
+            Transform moved = New("Moved", above);
+            moved.localPosition = new Vector3(0f, 1f, 0f);
+            Transform source = New("Source");
+            source.localScale = 3f * scale;
+            (scaledAbove ? above : moved).gameObject.AddComponent<YaspScaleConstraint>().Sources.Add(new ConstraintSource(source));
+            // So that it is also part of the preview if only the other one changes its scale.
+            moved.gameObject.AddComponent<YaspRotationConstraint>().Sources.Add(new ConstraintSource(source));
+            return moved;
         }
 
         private static void PlayFrames(int count)

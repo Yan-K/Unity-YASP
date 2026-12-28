@@ -183,6 +183,66 @@ namespace YanK.Yasp.Editor.Tests.Preview
             AssertOriginal(_hair);
         }
 
+        // Nothing moves them any more, so they are like any other object.
+        [Test]
+        public void BonesOfAChainThatIsOffCanBeMoved([Values] bool wholeObject, [Values] bool undoWhileItRuns)
+        {
+            Show();
+            SwitchOff(wholeObject);
+            Preview.Advance(kFrame);
+            Undo.IncrementCurrentGroup();
+            Undo.RecordObject(_hair[0], "Edit");
+            _hair[0].localPosition += Vector3.one;
+            _hair[0].localRotation = Turned(0f, 90f, 0f);
+            LocalPose edited = PreviewPoses.Read(_hair[0]);
+            Undo.FlushUndoRecordObjects();
+            Undo.IncrementCurrentGroup();
+            PlayFrames(5);
+            Assert.IsTrue(Preview.IsOn);
+            Assert.AreEqual(edited, PreviewPoses.Read(_hair[0]));
+            if (undoWhileItRuns)
+            {
+                Undo.PerformUndo();
+                PlayFrames(5);
+                Preview.Stop();
+            }
+            else
+            {
+                Preview.Stop();
+                Assert.AreEqual(edited, PreviewPoses.Read(_hair[0]));
+                Undo.PerformUndo();
+            }
+            AssertOriginal(_hair);
+        }
+
+        [Test]
+        public void SwitchingOnStartsFromThePoseThatItWasGiven([Values] bool wholeObject)
+        {
+            Show();
+            SwitchOff(wholeObject);
+            Preview.Advance(kFrame);
+            _hair[0].localPosition = new Vector3(0f, 0.5f, 0.2f);
+            _hair[0].localRotation = Turned(40f, 0f, 20f);
+            _hair[1].localRotation = Turned(0f, 0f, 60f);
+            _original = _hair.Select(PreviewPoses.Read).ToArray();
+            PlayFrames(3);
+            _hair[0].gameObject.SetActive(true);
+            _chain.enabled = true;
+            PlayFrames(10);
+            for (int i = 0; i < _hair.Length; i++) Assert.AreEqual(_original[i], Preview.ReadOriginal(_hair[i]));
+            AssertMoved();
+            LocalPose[] switched = _hair.Select(PreviewPoses.Read).ToArray();
+            Preview.Stop();
+            AssertOriginal(_hair);
+
+            Preview.Show(_head.root);
+            PlayFrames(10);
+            for (int i = 0; i < _hair.Length; i++)
+                Assert.Less(math.distance(PreviewPoses.Read(_hair[i]).Rotation.value, switched[i].Rotation.value), 1e-4f, _hair[i].name);
+            Preview.Stop();
+            AssertOriginal(_hair);
+        }
+
         [Test]
         public void OtherBonesAreUsedAtOnce()
         {
@@ -233,6 +293,50 @@ namespace YanK.Yasp.Editor.Tests.Preview
             else if (next == "Frame") Preview.Advance(kFrame);
             else Preview.PutBack();
             AssertOriginal(new[] { copy, copy.GetChild(0), copy.GetChild(0).GetChild(0) });
+        }
+
+        // Only a new object can be a copy. Any other one can have the same pose by chance.
+        [Test]
+        public void OtherObjectsKeepAPoseThatABoneIsShownWith([ValueSource(nameof(kWaysToEnd))] string next)
+        {
+            Transform hat = NewHat();
+            LocalPose original = PreviewPoses.Read(hat);
+            Show();
+            LocalPose shown = PreviewPoses.Read(hat);
+            Preview.Stop();
+            Transform other = New("Other");
+            PreviewPoses.WriteExactly(other, shown);
+            Show();
+            Assert.AreEqual(shown, PreviewPoses.Read(hat));
+            New("New").localPosition = Vector3.one;
+            if (next == "Stop") Preview.Stop();
+            else if (next == "Frame") Preview.Advance(kFrame);
+            else Preview.PutBack();
+            Preview.Stop();
+            Assert.AreEqual(shown, PreviewPoses.Read(other));
+            Assert.AreEqual(original, PreviewPoses.Read(hat));
+        }
+
+        // What redo makes counts as equal to the copy that was there before.
+        [Test]
+        public void CopiesThatComeBackHaveTheOriginalPoses()
+        {
+            Transform hat = NewHat();
+            LocalPose original = PreviewPoses.Read(hat);
+            Show();
+            LocalPose shown = PreviewPoses.Read(hat);
+            Transform copy = Track(Object.Instantiate(hat.gameObject)).transform;
+            copy.gameObject.name = "Copy";
+            Preview.Advance(kFrame);
+            Assert.AreEqual(original, PreviewPoses.Read(copy));
+            PreviewPoses.WriteExactly(copy, shown);
+            Undo.IncrementCurrentGroup();
+            Undo.DestroyObjectImmediate(copy.gameObject);
+            Preview.Advance(kFrame);
+            Undo.PerformUndo();
+            Preview.Advance(kFrame);
+            copy = Track(_head.gameObject.scene.GetRootGameObjects().Single(obj => obj.name == "Copy")).transform;
+            Assert.AreEqual(original, PreviewPoses.Read(copy));
         }
 
         // Not only the last bone, as that one never turns.
@@ -426,6 +530,23 @@ namespace YanK.Yasp.Editor.Tests.Preview
         private static void PlayFrames(int count)
         {
             for (int i = 0; i < count; i++) Preview.Advance(kFrame);
+        }
+
+        // On the character, but always shown at another object.
+        private Transform NewHat()
+        {
+            Transform hat = New("Hat", _head.root);
+            hat.localPosition = new Vector3(0.3f, 0.2f, 0.1f);
+            Transform source = New("Source");
+            source.localPosition = new Vector3(1f, 2f, 3f);
+            hat.gameObject.AddComponent<YaspPositionConstraint>().Sources.Add(new ConstraintSource(source));
+            return hat;
+        }
+
+        private void SwitchOff(bool wholeObject)
+        {
+            if (wholeObject) _hair[0].gameObject.SetActive(false);
+            else _chain.enabled = false;
         }
 
         // Something that can be undone, from before the preview.

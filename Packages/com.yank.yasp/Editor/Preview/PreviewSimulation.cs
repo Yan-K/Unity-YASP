@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Unity.Jobs;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using YanK.Yasp.Core;
 
 namespace YanK.Yasp.Editor
@@ -26,7 +28,7 @@ namespace YanK.Yasp.Editor
         private readonly SceneGlobals _globals = new SceneGlobals();
         private readonly List<YaspCollider> _moved = new List<YaspCollider>();
 
-        // All YASP Winds in the scene, also those that are switched off. Looked for again when any is added or changed.
+        // All YASP Winds that can blow here, also those that are switched off. Looked for again when any is added or changed.
         private readonly List<YaspWind> _winds = new List<YaspWind>();
         private int _windEdits;
 
@@ -41,7 +43,7 @@ namespace YanK.Yasp.Editor
             }, false);
         }
 
-        // The objects that something can move.
+        // The objects that something moves. Those of components that are switched off can be moved by the user.
         public IReadOnlyList<Transform> Bones => _bones;
 
         // What holds or poses the chains of the preview. Nobody hears about it, and it is gone when the preview stops.
@@ -56,6 +58,8 @@ namespace YanK.Yasp.Editor
                 member.Changes = member.Component == null ? ComponentChanges.References : member.Component.TakeChanges();
                 found |= (member.Changes & ComponentChanges.References) != 0;
             }
+            // What was switched on or off since the last Run takes over its objects, or leaves them alone.
+            foreach (Member member in _root.Members) found |= member.Component != null && member.Component.IsRunning != member.Enabled;
             foreach (YaspCollider collider in _colliders)
                 found |= collider == null || (collider.TakeChanges() & ComponentChanges.References) != 0 || collider.IsGlobal != _global.Contains(collider);
             _globals.FindMoved(_moved);
@@ -80,9 +84,20 @@ namespace YanK.Yasp.Editor
             _globals.Dispose();
 
             _bones.Clear();
+            HashSet<int> moved = FindMoved(block.Description.Simulation);
             for (int i = 0; i < block.Description.Nodes.Count; i++)
-                if (block.Description.Nodes[i] != null && block.Sim.Data.Nodes[block.Sim.NodeIndex(i)].Has(NodeFlags.Written))
-                    _bones.Add(block.Description.Nodes[i]);
+                if (block.Description.Nodes[i] != null && moved.Contains(i)) _bones.Add(block.Description.Nodes[i]);
+        }
+
+        // The nodes that something moves which is switched on. NodeFlags.Written also has those of the others.
+        private static HashSet<int> FindMoved(SimDescription description)
+        {
+            var moved = new HashSet<int>();
+            foreach (ChainDescription chain in description.Chains)
+                if (chain.Active) moved.UnionWith(chain.Nodes);
+            foreach (ConstraintDescription constraint in description.Constraints)
+                if (constraint.Active) moved.Add(constraint.Target);
+            return moved;
         }
 
         // Reads the scene and writes the next poses to it.
@@ -141,10 +156,14 @@ namespace YanK.Yasp.Editor
             var members = new Dictionary<YaspComponent, Member>();
             _colliders.Clear();
             _global.Clear();
-            foreach (GameObject top in _root.Object.gameObject.scene.GetRootGameObjects())
+            Scene own = _root.Object.gameObject.scene;
+            foreach (GameObject top in FindTops())
             {
                 foreach (YaspComponent component in top.GetComponentsInChildren<YaspComponent>(true))
                 {
+                    // Nothing in another scene can control something here, as Unity doesn't save references between scenes.
+                    if (top.scene != own && !(component is YaspCollider)) continue;
+
                     // Undo brings back a deleted component as a new object that counts as equal to the old one.
                     bool isKnown = _members.TryGetValue(component, out Member member) && ReferenceEquals(member.Component, component);
                     // Whatever happened to the others so far is already part of this.
@@ -172,7 +191,22 @@ namespace YanK.Yasp.Editor
         {
             _windEdits = YaspWind.Edits;
             _winds.Clear();
-            foreach (GameObject top in _root.Object.gameObject.scene.GetRootGameObjects()) _winds.AddRange(top.GetComponentsInChildren<YaspWind>(true));
+            foreach (GameObject top in FindTops()) _winds.AddRange(top.GetComponentsInChildren<YaspWind>(true));
+        }
+
+        // The objects at the top of all open scenes, as winds and global colliders of all of them are there in Play Mode, those of its own
+        // scene first. A prefab that is open is alone in its scene.
+        private IEnumerable<GameObject> FindTops()
+        {
+            Scene own = _root.Object.gameObject.scene;
+            foreach (GameObject top in own.GetRootGameObjects()) yield return top;
+            if (EditorSceneManager.IsPreviewScene(own)) yield break;
+            for (int i = 0; i < SceneManager.sceneCount; i++)
+            {
+                Scene scene = SceneManager.GetSceneAt(i);
+                if (!scene.isLoaded || scene == own) continue;
+                foreach (GameObject top in scene.GetRootGameObjects()) yield return top;
+            }
         }
     }
 }

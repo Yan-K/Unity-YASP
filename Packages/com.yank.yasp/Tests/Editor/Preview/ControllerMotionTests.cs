@@ -93,6 +93,61 @@ namespace YanK.Yasp.Editor.Tests.Preview
             motion.Dispose();
         }
 
+        // Such as after another model was put in its place.
+        [Test]
+        public void RestartFindsABoneThatTookThePlaceOfAnother()
+        {
+            using var motion = new ControllerMotion(_character, _controller);
+            motion.Move(0.1f);
+            motion.Move(0.25f);
+            Transform old = _spine;
+            old.name = "Old spine";
+            PreviewPoses.Write(old, _spineRest);
+            Transform spine = New("Spine", _hips);
+            motion.Restart();
+            CollectionAssert.AreEqual(new[] { spine }, motion.Objects);
+            motion.Move(0.1f);
+            motion.Move(0.25f);
+            Assert.AreEqual(0.25f, spine.localPosition.x, 1e-3f);
+            Assert.AreEqual(0.5f, spine.localPosition.y, 1e-5f);
+            Assert.AreEqual(_spineRest, PreviewPoses.Read(old));
+        }
+
+        [Test]
+        public void RestartFindsBonesThatTheClipAnimatesNow()
+        {
+            using var motion = new ControllerMotion(_character, _controller);
+            motion.Move(0.1f);
+            var clip = (AnimationClip)_controller.layers[0].stateMachine.defaultState.motion;
+            foreach ((string axis, float value) in new[] { ("x", 3f), ("y", 0f), ("z", 0f) })
+                AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve("Hips", typeof(Transform), "m_LocalPosition." + axis), AnimationCurve.Constant(0f, 1f, value));
+            motion.Restart();
+            CollectionAssert.AreEqual(new[] { _hips, _spine }, motion.Objects);
+            motion.Move(0.1f);
+            Assert.AreEqual(3f, _hips.localPosition.x, 1e-3f);
+        }
+
+        // The preview marks what the motion moves now, and gives all of it back.
+        [Test]
+        public void RestartingThePreviewMovesTheNewBone()
+        {
+            NewLine(_hips, "Tail 1", "Tail 2")[0].gameObject.AddComponent<YaspChain>();
+            Preview.Show(_character);
+            Preview.SetMotion(new ControllerMotion(_character, _controller));
+            for (int i = 0; i < 30; i++) Preview.Advance(1f / 60f);
+            Assert.Greater(_spine.localPosition.x, 0.3f);
+            _spine.name = "Old spine";
+            Transform spine = New("Spine", _hips);
+            LocalPose rest = PreviewPoses.Read(spine);
+            Preview.Restart();
+            for (int i = 0; i < 30; i++) Preview.Advance(1f / 60f);
+            Assert.Greater(spine.localPosition.x, 0.3f);
+            Assert.AreEqual(_spineRest, PreviewPoses.Read(_spine));
+            Preview.Stop();
+            Assert.AreEqual(rest, PreviewPoses.Read(spine));
+            Assert.AreEqual(_spineRest, PreviewPoses.Read(_spine));
+        }
+
         // Its bones get their rest poses back like the others of the preview.
         [Test]
         public void ThePreviewPutsTheBonesBack()

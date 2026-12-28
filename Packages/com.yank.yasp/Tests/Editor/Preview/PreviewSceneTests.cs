@@ -281,6 +281,59 @@ namespace YanK.Yasp.Editor.Tests.Preview
             Assert.AreEqual(Quaternion.identity, other.transform.localRotation);
         }
 
+        // Often the character and what is around it are in scenes of their own. Play Mode doesn't look at scenes either.
+        [Test]
+        public void WindsAndGlobalCollidersOfOtherScenesAreThere([Values] bool wind)
+        {
+            Scene own = SceneManager.GetActiveScene();
+            Transform end = PrepareEnd(Body);
+            Preview.Show(Body);
+            PlayFrames(300);
+            Vector3 without = end.position;
+            Preview.Stop();
+
+            Scene other = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+            SceneManager.SetActiveScene(own);
+            SceneManager.MoveGameObjectToScene(NewThing(wind, without), other);
+            Preview.Show(Body);
+            PlayFrames(300);
+            Assert.Greater(Vector3.Distance(without, end.position), 0.28f);
+
+            EditorSceneManager.CloseScene(other, true);
+            PlayFrames(300);
+            Assert.IsTrue(Preview.IsOn, "It isn't the scene of the character.");
+            Assert.Less(Vector3.Distance(without, end.position), 0.05f, "Closed:");
+            Preview.Stop();
+            Assert.AreEqual(SessionState.GetString(kOriginal, ""), Write(Body));
+        }
+
+        // The scenes behind it aren't part of the prefab.
+        [UnityTest]
+        public IEnumerator AnOpenPrefabIsAlone([Values] bool wind)
+        {
+            Transform end = PrepareEnd(Body);
+            Preview.Show(Body);
+            PlayFrames(300);
+            Vector3 without = end.position;
+            Preview.Stop();
+            NewThing(wind, without);
+            Preview.Show(Body);
+            PlayFrames(300);
+            Assert.Greater(Vector3.Distance(without, end.position), 0.28f, "In its own scene:");
+            Preview.Stop();
+
+            PrefabStage stage = PrefabStageUtility.OpenPrefab(kPrefab);
+            yield return null;
+            Transform root = stage.prefabContentsRoot.transform;
+            end = PrepareEnd(root);
+            Preview.Show(root);
+            PlayFrames(300);
+            Assert.Less(Vector3.Distance(without, end.position), 1e-3f, "In the prefab:");
+            Preview.Stop();
+            // Nothing asks whether to save it.
+            stage.ClearDirtiness();
+        }
+
         [Test]
         public void EveryComponentHasTheButton(
             [Values(typeof(YaspChain), typeof(YaspCollider), typeof(YaspParentConstraint))] Type type)
@@ -289,6 +342,40 @@ namespace YanK.Yasp.Editor.Tests.Preview
             UnityEditor.Editor editor = UnityEditor.Editor.CreateEditor(component);
             Assert.AreEqual(1, editor.CreateInspectorGUI().Query<PreviewButton>().ToList().Count);
             Object.DestroyImmediate(editor);
+        }
+
+        // The last bone. Without a radius the chain doesn't collide.
+        private static Transform PrepareEnd(Transform body)
+        {
+            YaspChain chain = body.GetComponentInChildren<YaspChain>();
+            chain.Radius = 0.05f;
+            return chain.transform.GetChild(0).GetChild(0);
+        }
+
+        // Something that is felt from far away, or is in the way of the last bone.
+        private static GameObject NewThing(bool wind, Vector3 place)
+        {
+            var thing = new GameObject("Thing");
+            thing.transform.position = place;
+            if (wind)
+            {
+                var blowing = thing.AddComponent<YaspWind>();
+                blowing.Strength = 1f;
+                blowing.Turbulence = 0f;
+            }
+            else
+            {
+                var ball = thing.AddComponent<YaspCollider>();
+                ball.Radius = 0.3f;
+                ball.IsGlobal = true;
+            }
+            return thing;
+        }
+
+        // Without waiting for Unity.
+        private static void PlayFrames(int count)
+        {
+            for (int i = 0; i < count; i++) Preview.Advance(1f / 60f);
         }
 
         private static IEnumerator Show()

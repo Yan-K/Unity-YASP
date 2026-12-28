@@ -25,6 +25,9 @@ namespace YanK.Yasp.Editor
             public LocalPose Shown;
         }
 
+        // As part of its size. A smaller difference between two scales only comes from rounding.
+        private const float kSameScale = 1e-5f;
+
         private static readonly string[] kGroups = { "m_LocalPosition", "m_LocalRotation", "m_LocalScale", "m_LocalEulerAnglesHint" };
 
         private static readonly string[] kPaths =
@@ -51,6 +54,9 @@ namespace YanK.Yasp.Editor
 
         private Bone[] _bones = Array.Empty<Bone>();
         private AnimationModeDriver _driver;
+
+        // Everything in the scene when it was last looked through. Only what isn't in here can be a copy.
+        private HashSet<Transform> _known = new HashSet<Transform>();
 
         // How many objects there were when the poses were last shown.
         private int _objects;
@@ -100,6 +106,7 @@ namespace YanK.Yasp.Editor
                 _places.Add(objects[i], i);
             }
             CountObjects();
+            _known = new HashSet<Transform>(FindAll());
 
             AnimationMode.BeginSampling();
             try
@@ -130,6 +137,7 @@ namespace YanK.Yasp.Editor
             }
             _bones = Array.Empty<Bone>();
             _places.Clear();
+            _known.Clear();
         }
 
         public bool Has(IReadOnlyList<Transform> objects)
@@ -178,7 +186,8 @@ namespace YanK.Yasp.Editor
             return moved;
         }
 
-        // Duplicating copies the poses that the scene shows. The copies get the original ones, as long as the shown ones are known.
+        // Duplicating copies the poses that the scene shows. The copies get the original ones, as long as the shown ones are known. All
+        // other objects stay as they are, also those that have the same pose by chance.
         public void FixCopies()
         {
             if (!IsOn || _root == null || (_root.hierarchyCount == _objects && _root.gameObject.scene.rootCount == _roots)) return;
@@ -186,15 +195,16 @@ namespace YanK.Yasp.Editor
             var poses = new Dictionary<(float3, quaternion, float3), LocalPose>();
             foreach (Bone bone in _bones)
                 if (!IsSame(bone.Shown, bone.Original)) poses[(bone.Shown.Position, bone.Shown.Rotation, bone.Shown.Scale)] = bone.Original;
-            foreach (GameObject root in _root.gameObject.scene.GetRootGameObjects())
+            // Without those that are gone: what redo brings back counts as equal, and has the shown pose again.
+            var known = new HashSet<Transform>();
+            foreach (Transform obj in FindAll())
             {
-                foreach (Transform obj in root.GetComponentsInChildren<Transform>(true))
-                {
-                    if (_places.ContainsKey(obj)) continue;
-                    LocalPose pose = Read(obj);
-                    if (poses.TryGetValue((pose.Position, pose.Rotation, pose.Scale), out LocalPose original)) WriteExactly(obj, original);
-                }
+                known.Add(obj);
+                if (_places.ContainsKey(obj) || _known.Contains(obj)) continue;
+                LocalPose pose = Read(obj);
+                if (poses.TryGetValue((pose.Position, pose.Rotation, pose.Scale), out LocalPose original)) WriteExactly(obj, original);
             }
+            _known = known;
         }
 
         // After Unity itself changed the scene, for undo, redo or an update of a prefab. It only writes the numbers that are different,
@@ -281,15 +291,31 @@ namespace YanK.Yasp.Editor
                 _stray.Add(bone.Object, bone.Original, bone.Shown);
                 // Scripts can also leave the local pose as it was.
                 if (IsSame(Read(bone.Object), bone.Shown)) WriteExactly(bone.Object, bone.Original);
-                else if (bone.Parent is null) bone.Object.SetPositionAndRotation(bone.Original.Position, bone.Original.Rotation);
-                else if (bone.Parent != null)
-                    bone.Object.SetPositionAndRotation(
-                        bone.Parent.TransformPoint(bone.Original.Position), math.mul(bone.Parent.rotation, bone.Original.Rotation));
+                // It stays where it is if the old parent was deleted.
+                else if (bone.Parent is null || bone.Parent != null) WriteBelow(bone.Object, bone.Parent, bone.Original);
                 bone.Parent = bone.Object.parent;
                 bone.Original = Read(bone.Object);
                 _moved[(bone.Object, bone.Parent)] = bone.Original;
             }
         }
+
+        // Gives an object the place, rotation and scale in the world that it would have with this pose below another parent, null if none.
+        private static void WriteBelow(Transform obj, Transform other, in LocalPose pose)
+        {
+            if (other == null) obj.SetPositionAndRotation(pose.Position, pose.Rotation);
+            else obj.SetPositionAndRotation(other.TransformPoint(pose.Position), math.mul(other.rotation, pose.Rotation));
+
+            // What is left of the scale along the axes of the object, as Unity does it. The new parent can skew it.
+            float3x3 world = math.mul(AxesOf(other), math.mul(new float3x3(pose.Rotation), float3x3.Scale(pose.Scale)));
+            float3x3 local = math.mul(math.inverse(math.mul(AxesOf(obj.parent), new float3x3(obj.localRotation))), world);
+            float3 now = obj.localScale, scale = new float3(local.c0.x, local.c1.y, local.c2.z);
+            // A parent without any size.
+            if (!math.all(math.isfinite(scale))) return;
+            bool3 isOther = math.abs(scale - now) > kSameScale * math.max(math.abs(scale), math.abs(now));
+            if (math.any(isOther)) obj.localScale = math.select(now, scale, isOther);
+        }
+
+        private static float3x3 AxesOf(Transform obj) => obj == null ? float3x3.identity : new float3x3((float4x4)obj.localToWorldMatrix);
 
         private static bool IsSame(in LocalPose a, in LocalPose b) =>
             a.Position.Equals(b.Position) && a.Rotation.Equals(b.Rotation) && a.Scale.Equals(b.Scale);
@@ -309,6 +335,13 @@ namespace YanK.Yasp.Editor
                 };
                 AnimationMode.AddPropertyModification(EditorCurveBinding.FloatCurve("", typeof(Transform), path), original, property.prefabOverride);
             }
+        }
+
+        private IEnumerable<Transform> FindAll()
+        {
+            if (_root == null) yield break;
+            foreach (GameObject root in _root.gameObject.scene.GetRootGameObjects())
+                foreach (Transform obj in root.GetComponentsInChildren<Transform>(true)) yield return obj;
         }
 
         private void CountObjects()

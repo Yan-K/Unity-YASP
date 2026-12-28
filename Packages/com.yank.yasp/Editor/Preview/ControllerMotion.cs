@@ -16,11 +16,11 @@ namespace YanK.Yasp.Editor
     {
         private readonly Transform _top;
         private readonly RuntimeAnimatorController _controller;
-        private readonly Avatar _avatar;
 
         // Below the top, in the order of the hierarchy.
         private readonly List<Transform> _all = new List<Transform>();
         private readonly List<Transform> _animated = new List<Transform>();
+        private Avatar _avatar;
 
         // The copy of each animated one.
         private Transform[] _copies;
@@ -34,12 +34,7 @@ namespace YanK.Yasp.Editor
         {
             _top = top;
             _controller = controller;
-            if (top == null) return;
-            Animator animator = top.GetComponent<Animator>();
-            _avatar = animator != null ? animator.avatar : null;
-            foreach (Transform obj in top.GetComponentsInChildren<Transform>(true))
-                if (obj != top) _all.Add(obj);
-            if (controller != null) FindAnimated();
+            FindBones();
         }
 
         public RuntimeAnimatorController Controller => _controller;
@@ -68,8 +63,12 @@ namespace YanK.Yasp.Editor
                 if (_animated[i] != null && _copies[i] != null) PreviewPoses.Write(_animated[i], PreviewPoses.Read(_copies[i]));
         }
 
-        // The copy starts from the poses that the bones have without the preview.
-        protected override void OnRestart() => Clear();
+        // The copy starts from the poses that the bones have without the preview. There can be other bones, clips or another Avatar now.
+        protected override void OnRestart()
+        {
+            Clear();
+            FindBones();
+        }
 
         public override void Dispose() => Clear();
 
@@ -82,6 +81,18 @@ namespace YanK.Yasp.Editor
             _played = null;
             _copies = null;
             _playedTime = 0f;
+        }
+
+        private void FindBones()
+        {
+            _all.Clear();
+            _animated.Clear();
+            if (_top == null) return;
+            Animator animator = _top.GetComponent<Animator>();
+            _avatar = animator != null ? animator.avatar : null;
+            foreach (Transform obj in _top.GetComponentsInChildren<Transform>(true))
+                if (obj != _top) _all.Add(obj);
+            if (_controller != null) FindAnimated();
         }
 
         private void FindAnimated()
