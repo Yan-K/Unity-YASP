@@ -18,7 +18,7 @@
 - 每秒低於 10 幀時，骨頭會動得比較慢，除非調高 **Max Steps Per Frame**。見[專案設定](project-settings.md)。
 - [相連的角色](order-and-teleports.md#相連的角色)相隔好幾公里時，遠的那些角色的骨頭可能會抖動。
 - Animator 所在的物件停用再啟用時，Unity 會把骨頭停住的姿勢當成它的預設值。打開 **Bones Are Animated** 時，在有 Write Defaults、但沒有這些骨頭曲線的狀態裡，骨頭會繞著那個姿勢晃；沒有 Write Defaults 時，會持續到第一個有曲線的狀態。請打開 **Reset On Disable**，或只停用再啟用 YASP Chain。
-- **Root** 或 **Constrained Object** 指定的物件，或鏈中間的骨頭換了父物件時，最多大約半秒後才會生效。元件所在的物件自己換父物件時，會馬上生效。生效前，鏈會照舊移動它的骨頭，所以把骨頭搬到同一個角色的別處時，擺好的位置可能會被蓋掉。要保留位置，請先把骨頭加進 **Ignored**。第一根骨頭則是把鏈直接加在它上面，不要用 Root 指定。
+- 執行中把骨頭接到同一個角色的別處，YASP 不會發現。**Root** 或 **Constrained Object** 指定的物件也一樣，除非元件就在那個物件上。搬完骨頭後，在同一幀重新設定一次 **Ignored**，鏈就會重新讀取全部的骨頭：`chain.Ignored = chain.Ignored;`。constraint 則是把 `ConstrainedObject` 設成 null 再設回來。
 
 全域 collider：
 

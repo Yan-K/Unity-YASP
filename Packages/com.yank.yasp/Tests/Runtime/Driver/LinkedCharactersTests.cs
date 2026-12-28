@@ -494,7 +494,11 @@ namespace YanK.Yasp.Tests.Driver
                 YaspConstraint constraint = Any<YaspConstraint>();
                 switch (random.Next(16))
                 {
-                    case 0: if (!other.IsChildOf(obj)) obj.SetParent(other, random.Next(2) == 0); break;
+                    case 0:
+                        if (!other.IsChildOf(obj)) obj.SetParent(other, random.Next(2) == 0);
+                        // Within a character, that is only found with this.
+                        New("Another", obj);
+                        break;
                     case 1: obj.SetParent(null, random.Next(2) == 0); break;
                     case 2: if (random.Next(3) == 0) Object.DestroyImmediate(obj.gameObject); break;
                     case 3: if (component != null) component.enabled = !component.enabled; break;
@@ -519,7 +523,7 @@ namespace YanK.Yasp.Tests.Driver
                         if (bones.Count > 0 && bones[0] != null) chain.Grab(bones[bones.Count - 1], other.position);
                         break;
                 }
-                // Some changes below other objects are only found after half a second.
+                // Global colliders that move with another object are only found after half a second.
                 for (int i = random.Next(3); i > 0; i--) YaspSimulation.Simulate(kStep);
                 for (int i = 0; i < 35; i++) YaspSimulation.Simulate(0f);
                 AssertBuiltRight(components, $"Step {step}");

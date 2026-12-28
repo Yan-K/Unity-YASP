@@ -351,7 +351,7 @@ namespace YanK.Yasp
 
         public void Execute(int index, TransformAccess transform)
         {
-            // It was destroyed. It can take some frames until the block is built again.
+            // It was destroyed. If another one came in the same frame, nobody has noticed yet, see HierarchyWatch.
             if (!transform.isValid) return;
 
             Bone bone = Bones[index];

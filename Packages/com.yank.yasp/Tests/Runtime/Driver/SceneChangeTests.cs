@@ -247,7 +247,7 @@ namespace YanK.Yasp.Tests.Driver
             else Assert.Greater(Quaternion.Angle(Quaternion.identity, character.Hair[0].localRotation), 1f);
         }
 
-        // There are so few objects that all of them are looked at in the first frame. For more, see MovedBonesCanKeepTheirPlace.
+        // If the chain reads its bones again. For what happens if not, see MovedBonesCanKeepTheirPlace.
         [Test]
         public void BonesThatMoveOutOfAChainStayWhereTheyArePut()
         {
@@ -260,6 +260,7 @@ namespace YanK.Yasp.Tests.Driver
             Quaternion turned = character.Hair[1].localRotation;
             Vector3 place = character.Hair[1].localPosition;
             Assert.Greater(Quaternion.Angle(Quaternion.identity, turned), 1f, "Nothing swings.");
+            character.Chain.Ignored = character.Chain.Ignored;
             YaspSimulation.Simulate(kStep);
             AssertSame(turned, character.Hair[1].localRotation);
             AssertSame(place, character.Hair[1].localPosition);
@@ -450,9 +451,9 @@ namespace YanK.Yasp.Tests.Driver
             Assert.IsTrue(Simulates(chain, added));
         }
 
-        // The number of objects stays the same, and the component isn't on any of them.
+        // The number of objects stays the same, and the component isn't on any of them. Known limits says how to read them again.
         [Test]
-        public void BonesThatMoveWithinTheCharacterAreFoundSoon()
+        public void BonesThatMoveWithinTheCharacterAreOnlyFoundWhenTheyAreReadAgain([Values("ignored", "new object")] string how)
         {
             Character character = NewCharacter();
             Object.DestroyImmediate(character.Chain);
@@ -461,21 +462,29 @@ namespace YanK.Yasp.Tests.Driver
             chain.Root = character.Hair[0];
             YaspSimulation.Simulate(kStep);
             character.Hair[0].SetParent(hand, false);
-            SimulateUntilAllAreChecked();
+            for (int i = 0; i < 40; i++) YaspSimulation.Simulate(kStep);
+            Assert.IsFalse(Simulates(chain, hand), "Known limits doesn't have to say it any more.");
+            if (how == "ignored") chain.Ignored = chain.Ignored;
+            else New("Hat", character.Body);
+            YaspSimulation.Simulate(kStep);
             Assert.IsTrue(Simulates(chain, hand));
             Assert.IsFalse(Simulates(chain, character.Head));
         }
 
         [Test]
-        public void ConstrainedObjectsThatMoveWithinTheCharacterAreFoundSoon()
+        public void ConstrainedObjectsThatMoveWithinTheCharacterAreOnlyFoundWhenTheyAreReadAgain()
         {
             Character character = NewCharacter();
-            Transform hand = New("Hand", character.Body);
+            Transform hand = New("Hand", character.Body), hat = New("Hat", character.Head);
             var constraint = character.Body.gameObject.AddComponent<YaspRotationConstraint>();
-            constraint.ConstrainedObject = character.Head;
+            constraint.ConstrainedObject = hat;
             YaspSimulation.Simulate(kStep);
-            character.Head.SetParent(hand, false);
-            SimulateUntilAllAreChecked();
+            hat.SetParent(hand, false);
+            for (int i = 0; i < 40; i++) YaspSimulation.Simulate(kStep);
+            Assert.IsFalse(Simulates(constraint, hand), "Known limits doesn't have to say it any more.");
+            constraint.ConstrainedObject = null;
+            constraint.ConstrainedObject = hat;
+            YaspSimulation.Simulate(kStep);
             Assert.IsTrue(Simulates(constraint, hand));
         }
 
@@ -531,9 +540,9 @@ namespace YanK.Yasp.Tests.Driver
             if (!above) Assert.IsTrue(Simulates(component, hand));
         }
 
-        // As many objects as before, so until then the block still has the one that is gone.
+        // As many objects as before, so the block still has the one that is gone, until something else is added or removed.
         [Test]
-        public void ObjectsThatAreReplacedInTheSameFrameAreFoundSoon([Values("bone", "last bone", "root", "constrained object", "source")] string what)
+        public void ObjectsThatAreReplacedInTheSameFrameDoNoHarm([Values("bone", "last bone", "root", "constrained object", "source")] string what)
         {
             Character character = NewCharacter();
             Object.DestroyImmediate(character.Chain);
@@ -561,8 +570,9 @@ namespace YanK.Yasp.Tests.Driver
             int count = character.Body.hierarchyCount - 1;
             Object.DestroyImmediate(old.gameObject);
             Assert.AreEqual(count, character.Body.hierarchyCount);
-            for (int i = 0; i < HierarchyWatch.kFramesForAll; i++)
+            for (int i = 0; i < 41; i++)
             {
+                if (i == 40) New("Another", character.Body);
                 YaspSimulation.Simulate(kStep);
                 foreach (Transform obj in character.Body.GetComponentsInChildren<Transform>(true))
                     Assert.IsTrue(math.all(math.isfinite((float3)obj.position)), $"Frame {i}: {obj.name}");
@@ -579,17 +589,16 @@ namespace YanK.Yasp.Tests.Driver
             AssertSame(added.position, Sim(chain).GetOutputWorld(Node(chain, added)).Position);
         }
 
-        // Until somebody notices, the chain goes on writing the old local pose, and the place is lost. Known limits says that, and how to avoid
-        // it: with Ignored, or with the chain on the first bone instead of only having that as its root.
+        // The chain goes on writing the old local pose, and the place is lost, unless it reads its bones again before the next frame.
         [Test]
-        public void MovedBonesCanKeepTheirPlace([Values("bone", "last bone", "first bone")] string what, [Values] bool avoided, [Values] bool keepWorld)
+        public void MovedBonesCanKeepTheirPlace([Values("bone", "last bone", "first bone")] string what, [Values] bool readAgain, [Values] bool keepWorld)
         {
             Character character = NewCharacter();
             character.Body.gameObject.AddComponent<Animator>();
             Transform end = AddManyBones(character), hand = New("Hand", character.Body);
             Transform moved = what == "bone" ? character.Hair[1] : what == "last bone" ? end : character.Hair[0];
             YaspChain chain = character.Chain;
-            if (what == "first bone" && !avoided)
+            if (what == "first bone")
             {
                 Object.DestroyImmediate(chain);
                 chain = character.Body.gameObject.AddComponent<YaspChain>();
@@ -601,14 +610,14 @@ namespace YanK.Yasp.Tests.Driver
             hand.localRotation = Turned(90f);
             for (int i = 0; i < 16; i++) YaspSimulation.Simulate(kStep);
 
-            if (what != "first bone" && avoided) chain.Ignored = new[] { moved };
             moved.SetParent(hand, keepWorld);
             if (!keepWorld) moved.SetLocalPositionAndRotation(new Vector3(0.5f, 0.2f, 0f), Turned(30f));
             Vector3 place = moved.localPosition;
             Quaternion turn = moved.localRotation;
-            for (int i = 0; i < HierarchyWatch.kFramesForAll + 10; i++) YaspSimulation.Simulate(kStep);
-            Assert.AreEqual(what == "first bone", Simulates(chain, moved));
-            if (!avoided)
+            if (readAgain) chain.Ignored = chain.Ignored;
+            for (int i = 0; i < 40; i++) YaspSimulation.Simulate(kStep);
+            Assert.AreEqual(what == "first bone" || !readAgain, Simulates(chain, moved));
+            if (!readAgain)
             {
                 Assert.Greater(Vector3.Distance(place, moved.localPosition), 0.1f, "Known limits doesn't have to say it any more.");
                 return;
@@ -618,68 +627,9 @@ namespace YanK.Yasp.Tests.Driver
             if (what != "first bone") AssertSame(turn, moved.localRotation);
         }
 
-        // Nothing is simulated then, but a few objects are still looked at in every frame.
-        [Test]
-        public void BonesThatMoveWhileEverythingIsOffAreFoundSoon(
-            [Values("component", "object", "linked")] string how, [Values(1, 5)] int framesOff)
-        {
-            Character character = NewCharacter();
-            Object.DestroyImmediate(character.Chain);
-            for (int i = 0; i < 200; i++) New("Other", character.Head);
-            Transform hand = New("Hand", character.Body);
-            var chain = character.Body.gameObject.AddComponent<YaspChain>();
-            chain.Root = character.Hair[0];
-            chain.TipOffset = new Vector3(0f, 0.5f, 0f);
-            Character other = NewCharacter("Other");
-            if (how == "linked") New("Follower", other.Body).gameObject.AddComponent<YaspPositionConstraint>().Sources.Add(new ConstraintSource(character.Hair[1]));
-            YaspSimulation.Simulate(kStep);
-            Assert.AreEqual(how == "linked", Driver.FindBlock(chain) == Driver.FindBlock(other.Chain));
-            void SwitchAll(bool on)
-            {
-                if (how == "object") character.Body.gameObject.SetActive(on);
-                else chain.enabled = on;
-                if (how != "linked") return;
-                foreach (YaspComponent component in other.Body.GetComponentsInChildren<YaspComponent>(true)) component.enabled = on;
-            }
-
-            SwitchAll(false);
-            for (int i = 0; i < 2; i++) YaspSimulation.Simulate(kStep);
-            character.Hair[1].SetParent(hand, false);
-            for (int i = 1; i < framesOff; i++) YaspSimulation.Simulate(kStep);
-            SwitchAll(true);
-            SimulateUntilAllAreChecked();
-            Assert.IsTrue(Simulates(chain, character.Hair[0]));
-            Assert.IsFalse(Simulates(chain, character.Hair[1]));
-        }
-
-        // Also when only an animation switches it on, which nothing tells.
-        [Test]
-        public void ConstrainedObjectsThatMoveWhileEverythingIsOffAreFoundSoon()
-        {
-            Character character = NewCharacter();
-            character.Chain.enabled = false;
-            for (int i = 0; i < 200; i++) New("Other", character.Head);
-            Transform hand = New("Hand", character.Body), hat = New("Hat", character.Head);
-            hand.localPosition = new Vector3(1f, 0f, 0f);
-            var constraint = character.Body.gameObject.AddComponent<YaspPositionConstraint>();
-            constraint.ConstrainedObject = hat;
-            constraint.Sources.Add(new ConstraintSource(character.Body));
-            var active = typeof(YaspConstraint).GetField("active", BindingFlags.Instance | BindingFlags.NonPublic);
-            YaspSimulation.Simulate(kStep);
-            AssertSame(character.Body.position, hat.position);
-            active.SetValue(constraint, false);
-            for (int i = 0; i < 2; i++) YaspSimulation.Simulate(kStep);
-            hat.SetParent(hand, false);
-            YaspSimulation.Simulate(kStep);
-            active.SetValue(constraint, true);
-            SimulateUntilAllAreChecked();
-            Assert.IsTrue(Simulates(constraint, hand));
-            AssertSame(character.Body.position, hat.position);
-        }
-
         // There, nothing that is simulated is switched on.
         [Test]
-        public void AChainWithoutBonesFindsTheOnesThatItGets([Values] bool within)
+        public void AChainWithoutBonesFindsTheOnesThatItGets()
         {
             Character character = NewCharacter();
             character.Chain.enabled = false;
@@ -688,60 +638,9 @@ namespace YanK.Yasp.Tests.Driver
             chain.Root = empty;
             for (int i = 0; i < 3; i++) YaspSimulation.Simulate(kStep);
             Assert.AreEqual(1, Description(chain).Chains.Count, "Only the hair.");
-            if (within) character.Hair[1].SetParent(empty, false);
-            else NewLine(empty, "New 1", "New 2");
-            for (int i = 0; i < (within ? 30 : 1); i++) YaspSimulation.Simulate(kStep);
-            Assert.IsTrue(Simulates(chain, empty));
-        }
-
-        // The number of objects stays the same.
-        [Test]
-        public void OnlyAFewObjectsAreLookedAtInEveryFrame()
-        {
-            HierarchyWatch watch = NewWatch(200, out _, out Transform hand, out Transform[] bones);
-            Assert.IsFalse(FindsSoon(watch));
-            bones[190].SetParent(hand, false);
-            Assert.IsFalse(watch.FindsChange(), "It can wait.");
-            Assert.IsTrue(FindsSoon(watch));
-        }
-
-        [Test]
-        public void EveryBoneThatMovesIsFoundSoon([Values(1, 118, 119, 200)] int count)
-        {
-            HierarchyWatch watch = NewWatch(count, out Transform body, out Transform hand, out Transform[] bones);
-            // Backwards, so that each of them was looked at right before that.
-            for (int i = count - 1; i >= 0; i--)
-            {
-                bones[i].SetParent(hand, false);
-                Assert.IsTrue(FindsSoon(watch), bones[i].name);
-                bones[i].SetParent(body, false);
-                Assert.IsFalse(FindsSoon(watch), bones[i].name);
-            }
-        }
-
-        // The number of objects is the same as before.
-        [Test]
-        public void ABoneThatIsReplacedInTheSameFrameIsFoundSoon()
-        {
-            HierarchyWatch watch = NewWatch(200, out Transform body, out _, out Transform[] bones);
-            Assert.IsFalse(watch.FindsChange());
-            Object.DestroyImmediate(bones[190].gameObject);
-            New("New", body);
-            Assert.IsTrue(FindsSoon(watch));
-        }
-
-        // Nothing tells about these, and their poses aren't wrong until then.
-        [Test]
-        public void OtherObjectsThatMoveIntoAChainAreFoundSoon()
-        {
-            Character character = NewCharacter();
-            Transform end = character.Hair[2];
-            for (int i = 0; i < 200; i++) end = New("Hair", end);
-            Transform hat = New("Hat", character.Head);
+            NewLine(empty, "New 1", "New 2");
             YaspSimulation.Simulate(kStep);
-            hat.SetParent(end, false);
-            for (int i = 0; i < 30; i++) YaspSimulation.Simulate(kStep);
-            Assert.IsTrue(Simulates(character.Chain, hat));
+            Assert.IsTrue(Simulates(chain, empty));
         }
 
         // events.md, E3. The root rests where it is put, wherever that is.
@@ -1169,10 +1068,13 @@ namespace YanK.Yasp.Tests.Driver
             Character other = NewCharacter();
             SimulatePart();
 
-            // As many as before, so it isn't noticed at once.
+            // As many as before, so it isn't noticed until there is one more.
             Object.DestroyImmediate(character.Hair[2].gameObject);
             New("Something else", character.Body);
             for (int i = 0; i < 5; i++) YaspSimulation.Simulate(0f);
+            Assert.AreEqual(3, Description(character.Chain).Simulation.Chains[0].Nodes.Count);
+            New("Another", character.Body);
+            YaspSimulation.Simulate(0f);
             Assert.AreEqual(2, Description(character.Chain).Simulation.Chains[0].Nodes.Count);
 
             Object.DestroyImmediate(character.Body.gameObject);
@@ -1279,34 +1181,9 @@ namespace YanK.Yasp.Tests.Driver
             Assert.That((TestDelegate)Frames, Is.Not.AllocatingGCMemory());
         }
 
-        // Everything is found by then, even if nothing tells about it.
-        private static void SimulateUntilAllAreChecked()
-        {
-            for (int i = 0; i < HierarchyWatch.kFramesForAll; i++) YaspSimulation.Simulate(kStep);
-        }
-
-        // So many that it takes that long to look at all of them. Returns the last one.
+        // Returns the last one.
         private Transform AddManyBones(Character character) =>
             NewLine(character.Hair[2], Enumerable.Range(4, 200).Select(number => "Hair " + number).ToArray())[199];
-
-        // Of bones that are next to each other. The hand isn't one of them.
-        private HierarchyWatch NewWatch(int count, out Transform body, out Transform hand, out Transform[] bones)
-        {
-            body = New("Body");
-            hand = New("Hand", body);
-            bones = new Transform[count];
-            var watch = new HierarchyWatch();
-            for (int i = 0; i < count; i++) bones[i] = New("Bone " + i, body);
-            foreach (Transform bone in bones) watch.Add(bone, false);
-            return watch;
-        }
-
-        private static bool FindsSoon(HierarchyWatch watch)
-        {
-            for (int i = 0; i < HierarchyWatch.kFramesForAll; i++)
-                if (watch.FindsChange()) return true;
-            return false;
-        }
 
         // NUnit can't compare objects of a scene: for it they are lists of their children.
         private static bool Simulates(YaspComponent component, Transform obj) => Description(component).Nodes.Contains(obj);

@@ -18,7 +18,7 @@ Chains and colliders:
 - Below 10 frames per second, the bones move more slowly, unless **Max Steps Per Frame** is higher. See [Project settings](project-settings.md).
 - When [linked characters](order-and-teleports.md#linked-characters) are several kilometers apart, the bones of the ones that are far away can jitter.
 - When the object of an Animator is switched off and on, Unity takes the pose that the bones were left in for its default values. With **Bones Are Animated** on, the bones then swing around that pose in states with Write Defaults that have no curves for them, and without Write Defaults until the first state with curves. Switch **Reset On Disable** on, or switch only the YASP Chain off and on.
-- When the object in **Root** or **Constrained Object**, or a bone in the middle of a chain, gets another parent, it can take up to about half a second until that counts. When the object of the component itself does, that counts at once. Until then, the chain moves its bones as before, so a bone that is put somewhere else in the same character can lose its new place. To keep it, add the bone to **Ignored** first. For the first bone, add the chain to the bone itself instead of assigning it as Root.
+- YASP doesn't notice when a bone gets another parent in the same character while the scene plays, and the same goes for the object in **Root** or **Constrained Object**, unless the component itself is on it. After moving a bone, set **Ignored** again in the same frame, and the chain reads all its bones again: `chain.Ignored = chain.Ignored;`. For a constraint, set `ConstrainedObject` to null and back.
 
 Global colliders:
 
