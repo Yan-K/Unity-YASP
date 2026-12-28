@@ -31,6 +31,7 @@ namespace YanK.Yasp
             public Transform Parent;
             public Transform Top;
 
+            public ColliderFields Fields;
             public RotationReader Rotation;
             public LastWritten<ColliderSettings> Settings;
         }
@@ -110,6 +111,7 @@ namespace YanK.Yasp
             for (int i = 0; i < _entries.Count; i++)
             {
                 Entry entry = _entries[i];
+                if (!entry.Component.TakeFields(ref entry.Fields)) continue;
                 ColliderSettings settings = SceneDescriptionBuilder.ReadCollider(entry.Component, ref entry.Rotation);
                 if (entry.Settings.Changes(settings)) Colliders.SetSettings(i, settings);
             }

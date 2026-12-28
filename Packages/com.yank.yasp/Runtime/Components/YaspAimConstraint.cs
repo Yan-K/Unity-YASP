@@ -127,6 +127,11 @@ namespace YanK.Yasp
             into.UpVector = upVector;
         }
 
+        internal override bool HasFields(in ConstraintFields last) =>
+            IsSame(rotationAxes, last.RotationAxes) && IsSame(restRotationDegrees, last.RestRotationDegrees) &&
+            IsSame(rotationOffsetDegrees, last.RotationOffsetDegrees) && IsSame(aimAxis, last.AimAxis) && IsSame(upAxis, last.UpAxis) &&
+            upMode == last.UpMode && IsSame(upVector, last.UpVector) && base.HasFields(last);
+
         private protected override void LimitValues()
         {
             base.LimitValues();

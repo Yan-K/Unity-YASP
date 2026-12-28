@@ -44,6 +44,14 @@ namespace YanK.Yasp
             return index < fields ? Field(ref sources, index) : sources.more[index - fields];
         }
 
+        // Without copying the one in a field.
+        public static bool IsSame(ref ConstraintSources sources, int index, in ConstraintSource source)
+        {
+            sources.CheckIndex(index);
+            int fields = sources.UsedFields;
+            return index < fields ? Field(ref sources, index).IsSame(source) : sources.more[index - fields].IsSame(source);
+        }
+
         public static void Set(ref ConstraintSources sources, int index, in ConstraintSource source)
         {
             sources.CheckIndex(index);

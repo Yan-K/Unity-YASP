@@ -80,6 +80,11 @@ namespace YanK.Yasp
             into.UseUpObject = useUpObject;
         }
 
+        internal override bool HasFields(in ConstraintFields last) =>
+            IsSame(rotationAxes, last.RotationAxes) && IsSame(restRotationDegrees, last.RestRotationDegrees) &&
+            IsSame(rotationOffsetDegrees, last.RotationOffsetDegrees) && rollDegrees == last.RollDegrees && useUpObject == last.UseUpObject &&
+            base.HasFields(last);
+
         private protected override void LimitValues()
         {
             base.LimitValues();

@@ -19,6 +19,20 @@ namespace YanK.Yasp
         Plane = 2
     }
 
+    // What a simulation reads of a collider in every frame, as it was in the last one. See YaspCollider.TakeFields.
+    internal struct ColliderFields
+    {
+        // False before the first time.
+        public bool HasValue;
+        public bool KeepInside;
+        public bool BonesAsSpheres;
+        public ColliderShape Shape;
+        public float Radius;
+        public float Height;
+        public Vector3 Position;
+        public Vector3 RotationDegrees;
+    }
+
     /// <summary>Something that chains can collide with. Only chains that have it in their list do, unless it is <see cref="IsGlobal"/>.</summary>
     [AddComponentMenu("YASP/YASP Collider")]
     public sealed class YaspCollider : YaspComponent
@@ -124,6 +138,26 @@ namespace YanK.Yasp
         internal override int CurrentDataVersion => kDataVersion;
 
         internal override Transform AssignedSubject => root;
+
+        // Whether any of these has changed since the last call. Then they are remembered. Animations change them without telling anyone, so
+        // this is for every frame, and comparing single fields is by far the quickest way. NaN always counts as changed, and -0 is the same
+        // as 0. A new setting has to be in here twice, which SettingChangeTests checks.
+        internal bool TakeFields(ref ColliderFields last)
+        {
+            if (last.HasValue && shape == last.Shape && radius == last.Radius && height == last.Height && position.x == last.Position.x &&
+                position.y == last.Position.y && position.z == last.Position.z && rotationDegrees.x == last.RotationDegrees.x &&
+                rotationDegrees.y == last.RotationDegrees.y && rotationDegrees.z == last.RotationDegrees.z && keepInside == last.KeepInside &&
+                bonesAsSpheres == last.BonesAsSpheres) return false;
+            last.HasValue = true;
+            last.Shape = shape;
+            last.Radius = radius;
+            last.Height = height;
+            last.Position = position;
+            last.RotationDegrees = rotationDegrees;
+            last.KeepInside = keepInside;
+            last.BonesAsSpheres = bonesAsSpheres;
+            return true;
+        }
 
         private protected override void LimitValues()
         {

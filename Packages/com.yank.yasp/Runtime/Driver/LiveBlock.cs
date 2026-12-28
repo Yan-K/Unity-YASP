@@ -78,6 +78,7 @@ namespace YanK.Yasp
 
         private readonly Chain[] _chains;
         private readonly Constraint[] _constraints;
+        private readonly ColliderFields[] _colliderFields;
         private readonly RotationReader[] _colliderRotations;
         private readonly LastWritten<ColliderSettings>[] _colliderSettings;
 
@@ -164,6 +165,7 @@ namespace YanK.Yasp
                 };
             }
 
+            _colliderFields = new ColliderFields[description.Colliders.Count];
             _colliderRotations = new RotationReader[description.Colliders.Count];
             _colliderSettings = new LastWritten<ColliderSettings>[description.Colliders.Count];
             for (int i = 0; i < description.Colliders.Count; i++) _colliderPlaces.Add(description.Colliders[i], i);
@@ -765,9 +767,11 @@ namespace YanK.Yasp
             if (running)
             {
                 // Nothing tells when an animation changes the shape of a collider.
-                for (int i = 0; i < _colliderRotations.Length; i++)
+                for (int i = 0; i < _colliderFields.Length; i++)
                 {
-                    ColliderSettings settings = SceneDescriptionBuilder.ReadCollider(Description.Colliders[i], ref _colliderRotations[i]);
+                    YaspCollider collider = Description.Colliders[i];
+                    if (!collider.TakeFields(ref _colliderFields[i])) continue;
+                    ColliderSettings settings = SceneDescriptionBuilder.ReadCollider(collider, ref _colliderRotations[i]);
                     if (_colliderSettings[i].Changes(settings)) Sim.SetColliderSettings(i, settings);
                 }
                 Sim.StepRule = stepRule;

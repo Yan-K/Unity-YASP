@@ -46,6 +46,10 @@ namespace YanK.Yasp
             into.ScaleOffset = scaleOffset;
         }
 
+        internal override bool HasFields(in ConstraintFields last) =>
+            IsSame(scaleAxes, last.ScaleAxes) && IsSame(restScale, last.RestScale) && IsSame(scaleOffset, last.ScaleOffset) &&
+            base.HasFields(last);
+
         private protected override void LimitValues()
         {
             base.LimitValues();

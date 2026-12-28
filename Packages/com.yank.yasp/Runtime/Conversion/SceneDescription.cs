@@ -53,8 +53,9 @@ namespace YanK.Yasp
 
         // What the last Update wrote into this simulation, and the fields that the settings came from.
         private SimBlock _simulation;
-        private LastWritten<float> _weight;
-        private LastWritten<ConstraintFields> _fields;
+        private bool _hasWritten;
+        private float _weight;
+        private ConstraintFields _fields;
         private LastWritten<ConstraintSettings> _settings;
 
         public ConstraintLink(YaspConstraint component, int[] sourceItems)
@@ -71,22 +72,28 @@ namespace YanK.Yasp
             if (!ReferenceEquals(simulation, _simulation))
             {
                 _simulation = simulation;
-                _weight = default;
-                _fields = default;
+                _hasWritten = false;
                 _settings = default;
             }
             float weight = Component.ReadWeight();
-            if (_weight.Changes(weight)) simulation.SetConstraintWeight(index, weight);
-            ConstraintFields fields = default;
-            Component.CopyFields(ref fields);
-            if (_fields.Changes(fields))
+            if (!_hasWritten || weight != _weight)
             {
-                ConstraintSettings settings = ConstraintSettingsReader.Read(fields, ref _rest, ref _offset);
+                _weight = weight;
+                simulation.SetConstraintWeight(index, weight);
+            }
+            if (!_hasWritten || !Component.HasFields(_fields))
+            {
+                Component.CopyFields(ref _fields);
+                ConstraintSettings settings = ConstraintSettingsReader.Read(_fields, ref _rest, ref _offset);
+                // NaN is read again in every frame, but always as 0.
                 if (_settings.Changes(settings)) simulation.SetConstraintSettings(index, settings);
             }
+            _hasWritten = true;
             for (int i = 0; i < SourceItems.Length; i++)
             {
+                if (Component.HasSource(SourceItems[i], _sources[i])) continue;
                 ConstraintSource source = Component.GetSource(SourceItems[i]);
+                // HasSource never says so with NaN.
                 if (source.Equals(_sources[i])) continue;
                 _sources[i] = source;
                 source.LimitValues();

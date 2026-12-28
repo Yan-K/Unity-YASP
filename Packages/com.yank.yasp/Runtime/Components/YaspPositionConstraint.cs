@@ -46,6 +46,10 @@ namespace YanK.Yasp
             into.PositionOffset = positionOffset;
         }
 
+        internal override bool HasFields(in ConstraintFields last) =>
+            IsSame(positionAxes, last.PositionAxes) && IsSame(restPosition, last.RestPosition) &&
+            IsSame(positionOffset, last.PositionOffset) && base.HasFields(last);
+
         private protected override void LimitValues()
         {
             base.LimitValues();

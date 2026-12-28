@@ -152,6 +152,16 @@ namespace YanK.Yasp
             into.SmoothingSeconds = smoothingSeconds;
         }
 
+        // Whether CopyFields would write the same again. For every frame: comparing single fields is by far the quickest way. NaN is never the
+        // same, and -0 is the same as 0. Every field of CopyFields has to be in here, which SettingChangeTests checks.
+        internal virtual bool HasFields(in ConstraintFields last) =>
+            inLocalSpace == last.InLocalSpace && holdInWorld == last.HoldInWorld && rebakeOnRelease == last.RebakeOnRelease &&
+            objectIsAnimated == last.ObjectIsAnimated && smoothingSeconds == last.SmoothingSeconds;
+
+        private protected static bool IsSame(in Vector3 a, in Vector3 b) => a.x == b.x && a.y == b.y && a.z == b.z;
+
+        private protected static bool IsSame(in AxisMask a, in AxisMask b) => a.X == b.X && a.Y == b.Y && a.Z == b.Z;
+
         internal int SourceCount => sources.Count;
 
         internal ConstraintSource ReadSource(int index)
@@ -163,6 +173,9 @@ namespace YanK.Yasp
 
         // As it is, so an animation can have written anything to it.
         internal ConstraintSource GetSource(int index) => ConstraintSources.Get(ref sources, index);
+
+        // Whether GetSource would return the same again, without copying it. NaN is never the same.
+        internal bool HasSource(int index, in ConstraintSource last) => ConstraintSources.IsSame(ref sources, index, last);
 
         private protected override void LimitValues()
         {

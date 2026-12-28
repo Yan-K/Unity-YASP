@@ -46,6 +46,10 @@ namespace YanK.Yasp
             into.RotationOffsetDegrees = rotationOffsetDegrees;
         }
 
+        internal override bool HasFields(in ConstraintFields last) =>
+            IsSame(rotationAxes, last.RotationAxes) && IsSame(restRotationDegrees, last.RestRotationDegrees) &&
+            IsSame(rotationOffsetDegrees, last.RotationOffsetDegrees) && base.HasFields(last);
+
         private protected override void LimitValues()
         {
             base.LimitValues();

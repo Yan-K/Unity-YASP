@@ -70,6 +70,13 @@ namespace YanK.Yasp
         public readonly override int GetHashCode() =>
             HashCode.Combine(transform == null ? 0 : transform.GetHashCode(), weight, positionOffset, rotationOffsetDegrees);
 
+        // The same as Equals, but quicker, and NaN is never the same.
+        internal readonly bool IsSame(in ConstraintSource other) =>
+            weight == other.weight && positionOffset.x == other.positionOffset.x && positionOffset.y == other.positionOffset.y &&
+            positionOffset.z == other.positionOffset.z && rotationOffsetDegrees.x == other.rotationOffsetDegrees.x &&
+            rotationOffsetDegrees.y == other.rotationOffsetDegrees.y && rotationOffsetDegrees.z == other.rotationOffsetDegrees.z &&
+            IsSameObject(transform, other.transform);
+
         // In the editor, a field without an object can hold one that equals null. That is the same as null.
         internal static bool IsSameObject(Transform a, Transform b) =>
             ReferenceEquals(a, b) || (a == b && Compat.IsMissing(a) == Compat.IsMissing(b));
