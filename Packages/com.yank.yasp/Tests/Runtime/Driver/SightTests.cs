@@ -155,6 +155,8 @@ namespace YanK.Yasp.Tests.Driver
             finally
             {
                 close();
+                // The window of the Editor can have a Scene view of its own, which sees the character now too.
+                _showAgain = HideFromSceneViews?.Invoke(kLayer);
             }
             yield return Swing(60, moved);
             Assert.That(Stopped(moved), Is.InRange(29, 36));

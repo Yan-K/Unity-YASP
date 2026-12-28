@@ -299,23 +299,23 @@ namespace YanK.Yasp.Editor
             }
         }
 
-        // Gives an object the place, rotation and scale in the world that it would have with this pose below another parent, null if none.
+        // Gives an object the pose that it would have if it had been moved here from below another parent, null if none, with this pose.
+        // Unity keeps the position, the rotation and lossyScale then. The shape is only the same if neither of the parents skews it.
         private static void WriteBelow(Transform obj, Transform other, in LocalPose pose)
         {
-            if (other == null) obj.SetPositionAndRotation(pose.Position, pose.Rotation);
-            else obj.SetPositionAndRotation(other.TransformPoint(pose.Position), math.mul(other.rotation, pose.Rotation));
+            WorldPose place = FindWorld(other).Child(pose);
+            obj.SetPositionAndRotation(place.Position, place.Rotation);
 
-            // What is left of the scale along the axes of the object, as Unity does it. The new parent can skew it.
-            float3x3 world = math.mul(AxesOf(other), math.mul(new float3x3(pose.Rotation), float3x3.Scale(pose.Scale)));
-            float3x3 local = math.mul(math.inverse(math.mul(AxesOf(obj.parent), new float3x3(obj.localRotation))), world);
-            float3 now = obj.localScale, scale = new float3(local.c0.x, local.c1.y, local.c2.z);
-            // A parent without any size.
-            if (!math.all(math.isfinite(scale))) return;
+            // It gives an object no scale along an axis where the new parent has no size.
+            SimErrors ignored = SimErrors.None;
+            float3 scale = WorldToLocal.Scale(FindWorld(obj.parent), obj.localRotation, place.LossyScale, float3.zero, ref ignored);
+            float3 now = obj.localScale;
             bool3 isOther = math.abs(scale - now) > kSameScale * math.max(math.abs(scale), math.abs(now));
             if (math.any(isOther)) obj.localScale = math.select(now, scale, isOther);
         }
 
-        private static float3x3 AxesOf(Transform obj) => obj == null ? float3x3.identity : new float3x3((float4x4)obj.localToWorldMatrix);
+        // From the poses of all parents, as a matrix doesn't tell which axes are mirrored.
+        private static WorldPose FindWorld(Transform obj) => obj == null ? WorldPose.Identity : FindWorld(obj.parent).Child(Read(obj));
 
         private static bool IsSame(in LocalPose a, in LocalPose b) =>
             a.Position.Equals(b.Position) && a.Rotation.Equals(b.Rotation) && a.Scale.Equals(b.Scale);

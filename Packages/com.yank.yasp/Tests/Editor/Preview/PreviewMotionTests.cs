@@ -11,6 +11,8 @@ using UnityEditor.Animations;
 using UnityEngine;
 using YanK.Yasp.Core;
 using YanK.Yasp.Editor.Tests.Components;
+using Object = UnityEngine.Object;
+using Random = Unity.Mathematics.Random;
 
 namespace YanK.Yasp.Editor.Tests.Preview
 {
@@ -589,6 +591,64 @@ namespace YanK.Yasp.Editor.Tests.Preview
             PoseAssert.Near(twin.localScale, moved.localScale, 1e-4f, "Scale");
         }
 
+        // With any parents, also several of them, and mirrored ones. None is the top of the scene.
+        [Test]
+        public void MovedObjectsGetThePoseThatUnityGivesThemWithoutThePreview([Values] bool scaledAbove)
+        {
+            Transform source = New("Source");
+            source.localScale = new Vector3(3f, 0.5f, 2f);
+            for (uint seed = 1; seed <= 40; seed++)
+            {
+                var random = new Random(seed * 7919);
+                Transform above = _body, parent = null;
+                for (int i = random.NextInt(1, 4); i > 0; i--) above = NewRandom("Above", above, ref random);
+                for (int i = random.NextInt(0, 4); i > 0; i--) parent = NewRandom("Parent", parent, ref random);
+                Transform moved = NewRandom("Moved", above, ref random);
+                Transform twin = New("Twin", above);
+                PreviewPoses.WriteExactly(twin, PreviewPoses.Read(moved));
+                twin.SetParent(parent, true);
+                (scaledAbove ? above : moved).gameObject.AddComponent<YaspScaleConstraint>().Sources.Add(new ConstraintSource(source));
+                moved.gameObject.AddComponent<YaspRotationConstraint>().Sources.Add(new ConstraintSource(source));
+
+                Preview.Show(_body);
+                PlayFrames(2);
+                moved.SetParent(parent, true);
+                Preview.Stop();
+                string what = $"Seed {seed}, ";
+                PoseAssert.Near(twin.localPosition, moved.localPosition, 1e-5f * (1f + math.length(twin.localPosition)), what + "position");
+                PoseAssert.Near(twin.localRotation, moved.localRotation, 1e-5f, what + "rotation");
+                PoseAssert.Near(twin.localScale, moved.localScale, 1e-5f * (1f + math.length(twin.localScale)), what + "scale");
+                foreach (Transform obj in new[] { moved, twin, above }) Object.DestroyImmediate(obj.gameObject);
+            }
+        }
+
+        // The preview shows the new parent with a size on every axis, but in the scene it has none on one of them. Unity gives an object
+        // no scale there either.
+        [Test]
+        public void MovedObjectsGetThePoseThatUnityGivesThemBelowAFlatParent()
+        {
+            Transform source = New("Source");
+            Transform flat = New("Flat", _body);
+            // Somewhere else, or the local pose stays the same, which looks like SetParent(flat, false).
+            flat.localPosition = new Vector3(0.5f, 0f, 0f);
+            flat.localScale = new Vector3(1f, 0f, 1f);
+            flat.gameObject.AddComponent<YaspScaleConstraint>().Sources.Add(new ConstraintSource(source));
+            var pose = new LocalPose(new float3(3f, 2f, 1f), quaternion.identity, new float3(1f, 2f, 3f));
+            Transform moved = New("Moved", _body), twin = New("Twin", _body);
+            moved.gameObject.AddComponent<YaspRotationConstraint>().Sources.Add(new ConstraintSource(source));
+            PreviewPoses.WriteExactly(moved, pose);
+            PreviewPoses.WriteExactly(twin, pose);
+            twin.SetParent(flat, true);
+            Preview.Show(_body);
+            PlayFrames(5);
+            moved.SetParent(flat, true);
+            PoseAssert.Near(pose.Scale, moved.localScale, 1e-5f, "Shown scale");
+            Preview.Stop();
+            Assert.AreEqual(new Vector3(1f, 0f, 3f), twin.localScale);
+            PoseAssert.Near(twin.localPosition, moved.localPosition, 1e-5f, "Position");
+            PoseAssert.Near(twin.localScale, moved.localScale, 1e-5f, "Scale");
+        }
+
         [Test]
         public void TheScaleOfAMovedObjectCanBeUndoneAndDoneAgain([Values] bool scaledAbove)
         {
@@ -659,6 +719,15 @@ namespace YanK.Yasp.Editor.Tests.Preview
             // So that it is also part of the preview if only the other one changes its scale.
             moved.gameObject.AddComponent<YaspRotationConstraint>().Sources.Add(new ConstraintSource(source));
             return moved;
+        }
+
+        private Transform NewRandom(string name, Transform parent, ref Random random)
+        {
+            Transform obj = New(name, parent);
+            obj.localPosition = random.NextFloat3(-2f, 2f);
+            obj.localRotation = random.NextQuaternionRotation();
+            obj.localScale = random.NextFloat3(0.4f, 2.5f) * math.select(new float3(1f), new float3(-1f), random.NextFloat3() < 0.2f);
+            return obj;
         }
 
         private static void PlayFrames(int count)
