@@ -237,7 +237,7 @@ public class TailToAnimator : MonoBehaviour
 
 ## Add a chain
 
-A chain takes its rest pose when it is switched on. So add it to an object that is switched off, and switch that on when everything is set. The object has to be part of the same character as the bones.
+A chain takes its rest pose when it is switched on for the first time. So add it to an object that is switched off, and switch that on when everything is set.
 
 ```csharp
 using UnityEngine;

@@ -2,7 +2,7 @@
 
 **YASP Chain** 會讓一根骨頭和它底下的所有骨頭晃動。一整條尾巴或一撮頭髮，只要在第一根骨頭上放一個就夠了。
 
-骨頭繞著靜止姿勢晃。靜止姿勢就是鏈啟用那一刻骨頭的姿勢。見[順序和瞬移](order-and-teleports.md#關掉再打開)。
+骨頭繞著靜止姿勢晃。靜止姿勢就是鏈第一次啟用時骨頭的姿勢。見[順序和瞬移](order-and-teleports.md#關掉再打開)。
 
 Inspector 中間有一條線。線上面是只屬於這條鏈的設定：骨頭、**Collision** 和 **Options**。線下面是 preset 會套用的設定：**Motion**、**Limits**、**Stretch** 和 **Grab**。見 [Presets](#presets)。
 
@@ -44,7 +44,7 @@ Radius 是 0、而鏈可能碰到球或膠囊時，Inspector 最上面那一列�
 | **Can Be Posed** | 關 | 手放開並留下姿勢時，骨頭維持手留下的形狀。關掉時保留鏈現在的姿勢，但不會再有新的。 |
 | **Bones Are Animated** | 關 | 繞著動畫的姿勢晃，而不是靜止姿勢。有 Animator 或腳本在動這些骨頭時打開。關掉時，鏈會蓋掉它們的動作，但第一根骨頭還是可以放到別的地方。見[移動第一根骨頭](order-and-teleports.md#移動第一根骨頭)。 |
 | **Settings Are Animated** | 關 | 每一幀重新讀設定。動畫會改設定時才需要。腳本不需要。 |
-| **Reset On Disable** | 關 | 鏈停用時，把骨頭放回靜止姿勢。 |
+| **Reset On Disable** | 關 | 鏈停用時，把骨頭放回靜止姿勢。關：骨頭停在原地，重新啟用時再晃回去。 |
 | **Settle Seconds** | 0 | 鏈啟用時，先在原地跑這麼久，再顯示出來，可以設 0 到 10 秒。這樣骨頭就不會在鏡頭前才慢慢垂下來。0：關。見[先跑幾秒](order-and-teleports.md#先跑幾秒)。 |
 | **Pause When Invisible** | 關 | 角色的 Renderer 全部超過半秒沒被看到時，骨頭停在原地。Animator 的 Culling Mode 是 Cull Update Transforms 時省最多時間。見 [Pause When Invisible](order-and-teleports.md#pause-when-invisible)。 |
 | **Detect Teleports** | 開 | 上面有東西移動得比 Teleport Speed 快時，骨頭直接跟過去。見[順序和瞬移](order-and-teleports.md#瞬移)。 |

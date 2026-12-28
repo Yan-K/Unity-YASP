@@ -55,7 +55,7 @@ Each collider goes onto the bone of its part. **Place** doesn't add them to the 
 
 - **Global** is on for arms and hands, so they touch the hair and clothes of every character. The head, chest, hips and legs only touch chains that have them in their **Colliders** list. You can change that for each part.
 - Lengths come from the bones, and the thickness from the vertices of the mesh that follow each bone. The head gets a sphere, all other parts a capsule. Left and right get the same size.
-- **Body Mesh** is the mesh that is measured. Parts that it doesn't have are measured on the others. None: the mesh with the most parts. Without any mesh, the sizes come from the height of the character.
+- **Body Mesh** is the mesh that is measured. Parts that it doesn't have are measured on the others. None: the mesh with the most parts, but the head is measured on the one with the most blend shapes, usually the face. Without any mesh, the sizes come from the height of the character.
 - The bones of a Humanoid come from its Avatar. **Guess Bones**, on from the start, finds the ones that the Avatar doesn't have by their names. For other characters, or to choose other bones, assign them under **Bones**. That list opens by itself when a part has no bone.
 
 A part that already has a collider on its bone shows

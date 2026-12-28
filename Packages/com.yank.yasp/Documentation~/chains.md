@@ -2,7 +2,7 @@
 
 **YASP Chain** moves a bone and everything below it. One component on the first bone is enough for a whole tail or strand of hair.
 
-The bones swing around their rest pose. That is the pose they have when the chain is switched on. See [Order and teleports](order-and-teleports.md#switching-off-and-on).
+The bones swing around their rest pose. That is the pose they have when the chain is switched on for the first time. See [Order and teleports](order-and-teleports.md#switching-off-and-on).
 
 A line goes across the middle of the Inspector. Above it is what belongs to this chain only: the bones, **Collision** and **Options**. Below it is what a preset applies: **Motion**, **Limits**, **Stretch** and **Grab**. See [Presets](#presets).
 
@@ -44,7 +44,7 @@ With Radius 0, the top row of the Inspector points out when the chain could touc
 | **Can Be Posed** | Off | The bones keep the shape that a hand leaves them in, when it lets go with a pose. Switching it off keeps the pose that the chain has, but it gets no new one. |
 | **Bones Are Animated** | Off | Swing around the animated pose instead of the rest pose. Switch it on when an Animator or a script moves the bones. Off: the chain overwrites what they do, but the first bone can be put somewhere else. See [Moving the first bone](order-and-teleports.md#moving-the-first-bone). |
 | **Settings Are Animated** | Off | Read the settings again every frame. Needed when an animation changes them. Scripts don't need it. |
-| **Reset On Disable** | Off | Put the bones back into their rest pose when the chain is switched off. |
+| **Reset On Disable** | Off | Put the bones back into their rest pose when the chain is switched off. Off: they stop where they are, and swing back when it is switched on again. |
 | **Settle Seconds** | 0 | When the chain is switched on, it first moves this long where it is, before it is shown, from 0 to 10 seconds. So it doesn't fall into place in front of the camera. 0: off. See [Settling](order-and-teleports.md#settling). |
 | **Pause When Invisible** | Off | The bones stop where they are while no renderer of the character has been seen for half a second. It saves the most time when the Culling Mode of the Animator is Cull Update Transforms. See [Pause When Invisible](order-and-teleports.md#pause-when-invisible). |
 | **Detect Teleports** | On | The bones come along when something above them moves faster than Teleport Speed. See [Order and teleports](order-and-teleports.md#teleports). |

@@ -38,7 +38,7 @@ A chain turns its first bone, but never moves it. So the object with the chain c
 
 - it gets another parent, like a hat that is put on a head, also if it keeps its place in the world.
 - the chain is new, and the character was already there in the last frame.
-- the chain is switched on.
+- it was moved while the chain was switched off.
 
 To move it at any other time, do one of these:
 
@@ -65,11 +65,11 @@ When a script moves the character, call `Teleport()` on its chains. That works f
 
 ## Switching off and on
 
-The rest pose is the pose the bones have when the chain is switched on, each time.
+The rest pose is the pose the bones have when the chain is switched on for the first time.
 
-So when you switch a chain off while it is bent, it stays bent, and **this shape is the new rest pose when you switch it on again**. With gravity it can hang lower every time. Switch **Reset On Disable** on if you don't want that. The bones then go back to their rest pose first.
+A chain that is switched off while it is bent stays bent. When it is switched on again, **the bones swing back from there to the same rest pose**. With **Reset On Disable**, they go back to it at once when the chain is switched off. To put them back at once without that, call `ResetMotion` after switching the chain on. See [Scripting](scripting.md#start-again-resetmotion).
 
-The same happens when the object of the component is switched off and on.
+The same happens when the object of the component is switched off and on. A bone that something else has moved meanwhile rests where it was put. Without **Reset On Disable**, bones that an Animator or Animation already moved in every frame before the chain was switched off keep their rest pose instead.
 
 Root, Ignored, Exclude Other Chains, Tip Offset, Branch Mode and Colliders can change while the scene plays. That counts at once, and the rest pose stays the same. Bones that are still in the chain keep swinging, new ones start from where they are, and bones that are left out go back to their rest pose.
 
@@ -77,7 +77,7 @@ A constraint that is switched off leaves the object where it is.
 
 ## Settling
 
-Bones start from their rest pose and need a moment to come to rest, for example to hang down with Gravity or wind. With **Settle Seconds**, a chain does that before its first frame is shown: it moves this long where it is, while everything around it stands still.
+Bones start from their rest pose, or from where they stopped, and need a moment to come to rest, for example to hang down with Gravity or wind. With **Settle Seconds**, a chain does that before its first frame is shown: it moves this long where it is, while everything around it stands still.
 
 - It counts when the chain is switched on: when Play Mode starts, when the chain is added, and when it or its object is switched on again. A chain that is built again after a change doesn't settle again.
 - Scripts call `Settle` for the same at any time, for example after `Teleport`, `ResetMotion` or a jump in a Timeline. Calls before the same frame don't add up: the longest counts. See [Scripting](scripting.md#settle).

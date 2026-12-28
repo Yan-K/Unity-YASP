@@ -76,7 +76,7 @@ constraint 有哪些設定，看它控制什麼。
 
 Parent constraint 的每個來源，各有自己的 **Position Offset** 和 **Rotation Offset**。它們代表物件在來源的本地座標裡的位置。來源的縮放不算。
 
-用 Scale Offset 時，Scale constraint 所有來源的權重加起來應該是 1。小於 1 時偏移會變強，大於 1 時會變弱。
+用 Scale Offset 時，Scale constraint 所有來源的權重加起來應該等於來源的數量，例如每個都是 1。比較小時偏移會變強，比較大時會變弱。沒有物件的來源不算。
 
 想用滑鼠改偏移，在 Scene view 的工具裡選 **Edit YASP**。見[預覽和 Scene view](preview.md#edit-yasp)。
 

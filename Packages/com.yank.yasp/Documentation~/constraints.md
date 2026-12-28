@@ -76,7 +76,7 @@ Which of these a constraint has depends on what it controls.
 
 On a Parent constraint, every source has its own **Position Offset** and **Rotation Offset**. They say where the object is in the local space of the source. The scale of the source doesn't count.
 
-The weights of the sources of a Scale constraint should add up to 1 if you use Scale Offset. The offset is stronger below that, and weaker above it.
+The weights of the sources of a Scale constraint should add up to the number of sources if you use Scale Offset, for example with 1 for each. The offset is stronger below that, and weaker above it. Sources without an object don't count.
 
 To change the offsets with the mouse, choose **Edit YASP** in the tools of the Scene view. See [Preview and Scene view](preview.md#edit-yasp).
 

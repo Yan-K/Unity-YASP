@@ -8,8 +8,8 @@ namespace YanK.Yasp
     /// Writes the <see cref="ChainOutputs"/> of a chain to parameters of an Animator, after every simulation: the numbers to Float
     /// parameters, whether it is grabbed or posed to Bool ones. The Animator has already run by then, so it uses them in the next frame.
     /// <para>
-    /// Parameters that don't exist or have another type are left out. While this is switched off, or the Animator can't take any values,
-    /// nothing is written and the parameters keep what they have.
+    /// Parameters that don't exist, have another type or are controlled by an animation curve are left out. While this is switched off, or
+    /// the Animator can't take any values, nothing is written and the parameters keep what they have.
     /// </para>
     /// </summary>
     [AddComponentMenu("YASP/YASP Animator Output")]

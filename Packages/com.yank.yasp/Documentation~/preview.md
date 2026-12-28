@@ -74,7 +74,7 @@ In the Tool Settings overlay:
 - **Sync Selection**: clicking a dot also selects its object. On at first. YASP Manager has the same option.
 - **Drag changes**: what the radius and the limits of a chain change.
   - **Value**: the value of the setting. With a curve, the whole chain changes. This is the default.
-  - **This bone**: only the setting at this bone, through its curve. The first drag switches the curve on, with a key at every bone, so that the other bones keep their value.
+  - **This bone**: the setting at this bone, through its curve. The first drag switches the curve on, with a key at every bone, so that the bones above and below it keep their value. Bones on other branches that are just as many bones away from the root share this key, and change too. To change them on their own, give each branch a chain of its own.
 
 ### Grab YASP Chain
 

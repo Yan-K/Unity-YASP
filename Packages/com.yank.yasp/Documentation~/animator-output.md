@@ -20,5 +20,6 @@ When you add the component, it looks for a chain on the same object and for an A
 - If a chain has several ends, each value is the largest one of them.
 - The Animator has already run when the chain moves, so it uses the values in the next frame.
 - If the chain is switched off, the parameters keep their last values. With **Reset On Disable** on the chain, they go back to 0 and false.
-- After a chain is switched on again, Angle starts at 0, because the shape it had is its new rest pose.
+- After a chain is switched on again, the values go on from the shape that it has then.
 - The Animator needs a controller of its own. If only Playables drive it, read the values in a script. See [Scripting](scripting.md#read-the-values-of-a-chain).
+- A Float that an animation curve controls isn't written. It only follows the animation, so use another one.

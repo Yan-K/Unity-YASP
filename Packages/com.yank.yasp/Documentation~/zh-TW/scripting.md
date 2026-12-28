@@ -237,7 +237,7 @@ public class TailToAnimator : MonoBehaviour
 
 ## 加一條鏈
 
-鏈在啟用時取得靜止姿勢。所以先把它加到停用的物件上，全部設定好再啟用那個物件。這個物件要和骨頭屬於同一個角色。
+鏈在第一次啟用時取得靜止姿勢。所以先把它加到停用的物件上，全部設定好再啟用那個物件。
 
 ```csharp
 using UnityEngine;
