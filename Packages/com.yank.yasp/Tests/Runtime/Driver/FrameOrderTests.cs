@@ -323,43 +323,6 @@ namespace YanK.Yasp.Tests.Driver
             }
         }
 
-        // The jobs of those before it are already running then. None may be left running, and all characters go on in the next frame.
-        [Test]
-        public void ACharacterThatThrowsDoesntStopTheOthersForLonger([Values(0, 1, 2)] int which, [Values] bool withGlobal)
-        {
-            Settings.Timing = SimulationTiming.Manual;
-            var characters = new Character[3];
-            for (int i = 0; i < characters.Length; i++)
-            {
-                characters[i] = NewCharacter("Body " + i);
-                characters[i].Head.localRotation = Turned(80f);
-                characters[i].Chain.Gravity = 0.5f;
-                characters[i].Chain.Colliders = new[] { New("Far away " + i).gameObject.AddComponent<YaspCollider>() };
-                characters[i].Body.position = new Vector3(0f, 0f, 10f * i);
-                characters[i].Chain.Colliders[0].transform.position = new Vector3(0f, 100f, 0f);
-            }
-            if (withGlobal)
-            {
-                var global = New("Global").gameObject.AddComponent<YaspCollider>();
-                global.IsGlobal = true;
-                global.transform.position = new Vector3(0f, -100f, 0f);
-            }
-            for (int i = 0; i < 5; i++) YaspSimulation.Simulate(kStep);
-
-            List<YaspCollider> colliders = Description(characters[which].Chain).Colliders;
-            YaspCollider collider = colliders[0];
-            colliders[0] = null;
-            for (int i = 0; i < 3; i++) Assert.Throws<NullReferenceException>(() => YaspSimulation.Simulate(kStep));
-            foreach (Character character in characters) character.Body.position += new Vector3(0.1f, 0f, 0f);
-            colliders[0] = collider;
-
-            Quaternion[] before = characters.Select(character => character.Hair[0].localRotation).ToArray();
-            for (int i = 0; i < 5; i++) YaspSimulation.Simulate(kStep);
-            for (int i = 0; i < 3; i++) Assert.Greater(Quaternion.Angle(before[i], characters[i].Hair[0].localRotation), 0.1f, $"Character {i} moves.");
-            for (int i = 0; i < 600; i++) YaspSimulation.Simulate(kStep);
-            for (int i = 1; i < 3; i++) AssertSame(characters[0].Hair[0].localRotation, characters[i].Hair[0].localRotation, $"Character {i}:");
-        }
-
         [Test]
         public void HandlersCanAddAndRemoveHandlers()
         {

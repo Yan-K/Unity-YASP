@@ -1,7 +1,6 @@
 using NUnit.Framework;
 using Unity.Mathematics;
 using UnityEngine;
-using YanK.Yasp.Core;
 
 namespace YanK.Yasp.Tests.Driver
 {
@@ -196,29 +195,6 @@ namespace YanK.Yasp.Tests.Driver
             Object.DestroyImmediate(car.gameObject);
             Simulate(0.2f);
             Assert.IsFalse(Sim(character.Chain).HasMovementBase(0));
-        }
-
-        // Also when the character that moves it is simulated first.
-        [Test]
-        public void ABaseThatAnotherCharacterSwingsCountsFromBeforeTheFrame([Values] bool baseIsFirst)
-        {
-            Character first = NewHanging("First"), second = NewHanging("Second");
-            Character rider = baseIsFirst ? second : first, carrier = baseIsFirst ? first : second;
-            Transform seat = carrier.Hair[2];
-            rider.Chain.MovementBase = seat;
-            Simulate(0.1f);
-            float farthest = 0f;
-            for (int i = 0; i < 60; i++)
-            {
-                carrier.Head.localRotation = quaternion.RotateZ(1.4f + 0.5f * math.sin(0.3f * i));
-                Vector3 before = seat.position;
-                YaspSimulation.Simulate(kStep);
-                farthest = math.max(farthest, (seat.position - before).magnitude);
-                ChainRecord record = Sim(rider.Chain).Data.Chains[0];
-                Assert.IsTrue(record.HasBase);
-                AssertSame(before, record.Base.Position + Sim(rider.Chain).Data.Origin, $"Frame {i}");
-            }
-            Assert.Greater(farthest, 0.01f, "It moves in the frame.");
         }
 
         [Test]

@@ -801,17 +801,14 @@ namespace YanK.Yasp
             return true;
         }
 
-        // Everything but writing to the scene. Returns when it doesn't need the scene any more. Globals: when those are up to date.
-        public JobHandle ScheduleSimulation(float deltaTime, JobHandle globals)
-        {
-            _running = _link.ScheduleRead(_deltaTime, out JobHandle read);
-            _running = Sim.Schedule(deltaTime, JobHandle.CombineDependencies(_running, globals));
-            return read;
-        }
+        public JobHandle ScheduleRead() => _running = _link.ScheduleRead(_deltaTime);
 
-        // Blocks can read objects of each other, so nothing is written before all of them have read.
-        public void ScheduleWrite(JobHandle allReads) =>
-            _running = _link.ScheduleWrite(JobHandle.CombineDependencies(_running, allReads), _deltaTime);
+        // Blocks can read objects of each other, so nothing is written before all of them have read. Globals: when those are up to date.
+        public void ScheduleSimulation(float deltaTime, JobHandle allReads, JobHandle globals)
+        {
+            JobHandle simulated = Sim.Schedule(deltaTime, JobHandle.CombineDependencies(_running, globals));
+            _running = _link.ScheduleWrite(JobHandle.CombineDependencies(simulated, allReads), _deltaTime);
+        }
 
         public void Complete()
         {

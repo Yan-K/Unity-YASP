@@ -274,27 +274,7 @@ namespace YanK.Yasp
         private void RunBlocks(float deltaTime)
         {
             _running.Clear();
-            try
-            {
-                ScheduleBlocks(deltaTime);
-            }
-            finally
-            {
-                // When a block throws, those before it are already running.
-                using (FrameMarkers.Wait.Auto())
-                    foreach (LiveBlock block in _running) block.Complete();
-            }
-        }
-
-        // Each block starts as soon as it is prepared, so that the workers have something to do meanwhile. Preparing the others still finds
-        // the scene as it was before the frame, as nothing is written until all of them have read.
-        private void ScheduleBlocks(float deltaTime)
-        {
             StepRule stepRule = StepRule;
-            JobHandle reads = default;
-
-            // Blocks need the last places of those that others move, so all of them have to be prepared before any starts. See ShareGlobals.
-            bool hasGlobals = Globals.Count > 0;
             using (FrameMarkers.Prepare.Auto())
             {
                 if (Winds.Count > 0) _sceneWinds.Read(Winds);
@@ -303,14 +283,10 @@ namespace YanK.Yasp
                     if (group.Block == null) continue;
                     if (_switched.Count > 0) group.Block.UpdateColliders(_switched);
                     if (group.Block.GlobalsChanged) group.Block.FindIgnoredGlobals(Globals);
-                    if (!group.Block.Prepare(stepRule, deltaTime, skipsHidden: true)) continue;
-                    _running.Add(group.Block);
-                    if (hasGlobals) continue;
-                    reads = JobHandle.CombineDependencies(reads, group.Block.ScheduleSimulation(deltaTime, default));
-                    JobHandle.ScheduleBatchedJobs();
+                    if (group.Block.Prepare(stepRule, deltaTime, skipsHidden: true)) _running.Add(group.Block);
                 }
                 _switched.Clear();
-                if (hasGlobals)
+                if (Globals.Count > 0)
                 {
                     Globals.TakeSettings();
                     foreach (LiveBlock block in _running) block.ShareGlobals(Globals);
@@ -319,15 +295,15 @@ namespace YanK.Yasp
 
             using (FrameMarkers.Schedule.Auto())
             {
-                if (hasGlobals && _running.Count > 0)
-                {
-                    JobHandle globals = Globals.ScheduleRead(out reads);
-                    foreach (LiveBlock block in _running)
-                        reads = JobHandle.CombineDependencies(reads, block.ScheduleSimulation(deltaTime, globals));
-                }
-                foreach (LiveBlock block in _running) block.ScheduleWrite(reads);
+                JobHandle reads = default, globals = default;
+                if (Globals.Count > 0 && _running.Count > 0) globals = Globals.ScheduleRead(out reads);
+                foreach (LiveBlock block in _running) reads = JobHandle.CombineDependencies(reads, block.ScheduleRead());
+                foreach (LiveBlock block in _running) block.ScheduleSimulation(deltaTime, reads, globals);
                 JobHandle.ScheduleBatchedJobs();
             }
+
+            using (FrameMarkers.Wait.Auto())
+                foreach (LiveBlock block in _running) block.Complete();
         }
 
         // Whether any block has to be built again.
