@@ -12,7 +12,7 @@ namespace YanK.Yasp
 
         public static readonly ProfilerMarker Rebuild = new ProfilerMarker("YASP.Rebuild");
 
-        // Taking over the settings of the components.
+        // Taking over the settings of the components. Without global colliders, also scheduling everything but the jobs that write.
         public static readonly ProfilerMarker Prepare = new ProfilerMarker("YASP.Prepare");
 
         public static readonly ProfilerMarker Schedule = new ProfilerMarker("YASP.Schedule");

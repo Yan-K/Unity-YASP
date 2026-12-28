@@ -117,7 +117,7 @@ namespace YanK.Yasp.Editor
                 _block.ShareGlobals(_globals);
                 globals = _globals.ScheduleRead(out read);
             }
-            _block.ScheduleSimulation(deltaTime, JobHandle.CombineDependencies(read, _block.ScheduleRead()), globals);
+            _block.ScheduleWrite(JobHandle.CombineDependencies(read, _block.ScheduleSimulation(deltaTime, globals)));
             JobHandle.ScheduleBatchedJobs();
             _block.Complete();
         }

@@ -255,10 +255,11 @@ namespace YanK.Yasp
             }
         }
 
-        public JobHandle ScheduleRead(float deltaTime)
+        // Read: when it doesn't need the scene any more.
+        public JobHandle ScheduleRead(float deltaTime, out JobHandle read)
         {
             SimData data = _sim.Data;
-            JobHandle read = new ReadTransformsJob
+            read = new ReadTransformsJob
             {
                 LocalNodes = _localNodes,
                 WorldObjects = _worldObjects,
