@@ -2,6 +2,7 @@ using System;
 using NUnit.Framework;
 using Unity.Mathematics;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 namespace YanK.Yasp.Tests.Driver
 {
@@ -102,6 +103,44 @@ namespace YanK.Yasp.Tests.Driver
             else Assert.Greater(Height(other), Height(one) + 0.3f);
         }
 
+        // The driver doesn't know a chain that has never been switched on. Alone: there isn't even a driver then.
+        [Test]
+        public void ACharacterThatIsSwitchedOnLater([Values("Never on", "Never on, alone", "Switched off")] string how, [Values] bool resetOnDisable)
+        {
+            Character later = NewHanging("Later");
+            later.Chain.ResetOnDisable = resetOnDisable;
+            if (how == "Switched off") Simulate(0.5f);
+            else Object.DestroyImmediate(later.Chain);
+            later.Body.gameObject.SetActive(false);
+            if (how != "Switched off")
+            {
+                later.Chain = later.Hair[0].gameObject.AddComponent<YaspChain>();
+                SetUp(later);
+                later.Chain.ResetOnDisable = resetOnDisable;
+            }
+            if (how == "Never on, alone") YaspSimulation.ReplaceDriver(null);
+            YaspSimulation.Settle(later.Body, 1f);
+            YaspSimulation.StartDriver().Settings = Settings;
+            later.Body.gameObject.SetActive(true);
+            Character fresh = NewHanging("Fresh");
+            fresh.Chain.SettleSeconds = 1f;
+            YaspSimulation.Simulate(kStep);
+            Assert.Less(Height(later), -0.3f);
+            AssertSameShape(fresh, later);
+        }
+
+        // A script can still have it after a delay. It doesn't stand for the whole scene.
+        [Test]
+        public void ACharacterThatIsGoneIsRefused([Values] bool isAlone)
+        {
+            Character gone = NewHanging("Gone"), other = isAlone ? null : NewHanging("Other");
+            Object.DestroyImmediate(gone.Body.gameObject);
+            Assert.Throws<ArgumentNullException>(() => YaspSimulation.Settle(gone.Body, 1f));
+            Assert.Throws<ArgumentNullException>(() => YaspSimulation.SetMovementBase(gone.Body, null));
+            YaspSimulation.Simulate(kStep);
+            if (!isAlone) Assert.Greater(Height(other), -0.3f);
+        }
+
         [Test]
         public void WrongNumbersAreRefused([Values(-1f, float.NaN, float.PositiveInfinity)] float seconds)
         {
@@ -117,10 +156,15 @@ namespace YanK.Yasp.Tests.Driver
         private Character NewHanging(string name = "Body")
         {
             Character character = NewCharacter(name);
+            SetUp(character);
+            return character;
+        }
+
+        private static void SetUp(Character character)
+        {
             character.Head.localRotation = quaternion.RotateZ(1.4f);
             character.Chain.Gravity = 1f;
             character.Chain.Sway = 0.3f;
-            return character;
         }
 
         private static void Simulate(float seconds)

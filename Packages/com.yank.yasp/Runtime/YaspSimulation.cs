@@ -45,7 +45,10 @@ namespace YanK.Yasp
         /// <param name="position">In world space.</param>
         /// <param name="distance">How far from the point the surface of the bone can be, in meters.</param>
         /// <param name="grab">Null if this returns false.</param>
-        /// <returns>False if no bone is close enough. Also before the first simulation and outside of Play Mode.</returns>
+        /// <returns>
+        /// False if no bone is close enough. Also before the first simulation and outside of Play Mode. A chain that has just been switched on
+        /// again is left out until it has run.
+        /// </returns>
         /// <exception cref="ArgumentException">The position has NaN or infinity.</exception>
         /// <exception cref="ArgumentOutOfRangeException">The distance is negative or NaN.</exception>
         public static bool TryGrab(Vector3 position, float distance, out ChainGrab grab)
@@ -68,16 +71,18 @@ namespace YanK.Yasp
 
         /// <summary>
         /// <see cref="YaspChain.Settle"/> for every chain in the scene: before the next frame is shown, they move this long where they are.
-        /// Only in Play Mode.
+        /// Chains that have never been switched on don't count. Only in Play Mode.
         /// </summary>
         /// <exception cref="ArgumentOutOfRangeException">The seconds are negative, NaN or infinity.</exception>
         public static void Settle(float seconds) => SettleBelow(null, seconds);
 
-        /// <summary>The same for the chains of one character: those whose root is the object or below it.</summary>
+        /// <summary>
+        /// The same for the chains of one character: those whose root is the object or below it. Also if the character has never been switched on.
+        /// </summary>
         /// <exception cref="ArgumentNullException">There is no character.</exception>
         public static void Settle(Transform character, float seconds)
         {
-            if (character is null) throw new ArgumentNullException(nameof(character));
+            if (character == null) throw new ArgumentNullException(nameof(character));
             SettleBelow(character, seconds);
         }
 
@@ -90,7 +95,7 @@ namespace YanK.Yasp
         /// <exception cref="ArgumentNullException">There is no character.</exception>
         public static void SetMovementBase(Transform character, Transform movementBase)
         {
-            if (character is null) throw new ArgumentNullException(nameof(character));
+            if (character == null) throw new ArgumentNullException(nameof(character));
             var chains = new List<YaspChain>(character.GetComponentsInChildren<YaspChain>(true));
             if (s_driver is SimulationDriver driver) driver.FindChains(character, chains);
             foreach (YaspChain chain in chains) chain.MovementBase = movementBase;
@@ -99,9 +104,14 @@ namespace YanK.Yasp
         private static void SettleBelow(Transform below, float seconds)
         {
             if (!(seconds >= 0f && seconds < float.PositiveInfinity)) throw new ArgumentOutOfRangeException(nameof(seconds));
-            if (!(s_driver is SimulationDriver driver)) return;
+            if (!Application.isPlaying) return;
             var chains = new List<YaspChain>();
-            driver.FindChains(below, chains);
+            if (s_driver is SimulationDriver driver) driver.FindChains(below, chains);
+
+            // The driver doesn't know those that have never been switched on. The rest are found twice, and the longest time counts.
+            if (!(below is null))
+                foreach (YaspChain chain in below.GetComponentsInChildren<YaspChain>(true))
+                    if (chain.Subject != null && chain.Subject.IsChildOf(below)) chains.Add(chain);
             foreach (YaspChain chain in chains) chain.Settle(seconds);
         }
 

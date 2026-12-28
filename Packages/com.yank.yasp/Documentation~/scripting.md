@@ -147,7 +147,7 @@ public class Arrive : MonoBehaviour
 }
 ```
 
-`YaspSimulation.Settle(seconds)` settles every chain in the scene, and `YaspSimulation.Settle(character, seconds)` those whose root is on the character or below it. These two only work in Play Mode. `YaspChain.Settle` also works in the [preview](preview.md).
+`YaspSimulation.Settle(seconds)` settles every chain in the scene that has been switched on before, and `YaspSimulation.Settle(character, seconds)` every chain whose root is on the character or below it, also if it has never been switched on. These two only work in Play Mode. `YaspChain.Settle` also works in the [preview](preview.md).
 
 Each second takes as much work as a second of motion. Negative seconds, NaN and infinity throw an `ArgumentOutOfRangeException`.
 
@@ -633,7 +633,7 @@ public sealed class DragBone
 - **Settling:** `Settle(chain, seconds)` runs a chain this long where it is, at the start of the next frame. `Settle(seconds)` does that for every chain.
 - **Pausing:** `SetChainPaused` stops a chain from the next frame on, until it is set again. The bones stay where they are.
 - **Going on from a pose:** `SetResumePose` gives a joint the local pose that it is shown in, and `ResumeChain` starts the chain from there in the next frame, without any speed. Pass the index that the joint has in the `Nodes` of its `ChainDescription`. NaN: not known, so that part starts from the input pose. Call `ResumeChain` after `scene.Block.SetChainActive`.
-- **Riding:** `SetMovementBase` gives a chain the pose of a car or an elevator, in world space. Set it before every frame. Pass the node of the base if it is one of the nodes of the description, or -1. `ClearMovementBase` takes it away.
+- **Riding:** `SetMovementBase` gives a chain the pose of a car or an elevator, in world space. Set it before every frame. Pass the node of the base if it is one of the nodes of the description, or -1. `ClearMovementBase` takes it away. To change to another base, call `ClearMovementBase` and run one frame without any before you set the new one. Otherwise the way between the two swings the bones.
 
 ### Global colliders
 

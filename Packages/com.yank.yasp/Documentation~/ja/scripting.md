@@ -147,7 +147,7 @@ public class Arrive : MonoBehaviour
 }
 ```
 
-`YaspSimulation.Settle(seconds)` は、シーンのすべてのチェーンを落ち着かせます。`YaspSimulation.Settle(character, seconds)` は、ルートがそのキャラクターまたはその下にあるチェーンを落ち着かせます。この 2 つは Play Mode でだけ機能します。`YaspChain.Settle` は、[プレビュー](preview.md)でも機能します。
+`YaspSimulation.Settle(seconds)` は、シーンのチェーンのうち、一度でもオンになったものをすべて落ち着かせます。`YaspSimulation.Settle(character, seconds)` は、ルートがそのキャラクターまたはその下にあるチェーンを、一度もオンになっていないものも含めて落ち着かせます。この 2 つは Play Mode でだけ機能します。`YaspChain.Settle` は、[プレビュー](preview.md)でも機能します。
 
 1 秒ごとに、実際に 1 秒動かすのと同じだけの処理が必要です。負の秒数、NaN、無限大を渡すと、`ArgumentOutOfRangeException` がスローされます。
 
@@ -633,7 +633,7 @@ public sealed class DragBone
 - **落ち着かせる処理：** `Settle(chain, seconds)` は、次のフレームの始めに、チェーンをその場で指定した秒数だけ動かします。`Settle(seconds)` は、すべてのチェーンで同じことを行います。
 - **一時停止：** `SetChainPaused` は、もう一度設定するまで、次のフレームからチェーンを止めます。ボーンはその場にとどまります。
 - **ポーズから続ける：** `SetResumePose` は、関節に、今表示されているローカルのポーズを設定します。`ResumeChain` は、次のフレームで、チェーンをそのポーズから速度のない状態で始めます。関節は、`ChainDescription` の `Nodes` の中でのインデックスで渡します。NaN は不明という意味で、その部分は入力ポーズから始まります。`ResumeChain` は、`scene.Block.SetChainActive` の後で呼び出してください。
-- **乗り物：** `SetMovementBase` は、車やエレベーターのポーズを、ワールド空間でチェーンに設定します。毎フレーム、フレームの前に設定してください。乗り物が記述のノードの 1 つなら、そのノードを渡し、そうでなければ -1 を渡します。`ClearMovementBase` で解除します。
+- **乗り物：** `SetMovementBase` は、車やエレベーターのポーズを、ワールド空間でチェーンに設定します。毎フレーム、フレームの前に設定してください。乗り物が記述のノードの 1 つなら、そのノードを渡し、そうでなければ -1 を渡します。`ClearMovementBase` で解除します。別の乗り物に替えるときは、`ClearMovementBase` を呼び出し、乗り物なしで 1 フレーム進めてから、新しい乗り物を設定してください。そうしないと、2 つの乗り物の間の距離でボーンが揺れます。
 
 ### グローバルコライダー
 

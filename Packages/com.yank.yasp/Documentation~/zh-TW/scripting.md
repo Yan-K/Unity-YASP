@@ -147,7 +147,7 @@ public class Arrive : MonoBehaviour
 }
 ```
 
-`YaspSimulation.Settle(seconds)` 讓場景裡所有的鏈先跑，`YaspSimulation.Settle(character, seconds)` 則是 root 在這個角色上或它底下的鏈。這兩個只在 Play Mode 有效。`YaspChain.Settle` 在[預覽](preview.md)裡也有效。
+`YaspSimulation.Settle(seconds)` 讓場景裡所有啟用過的鏈先跑，`YaspSimulation.Settle(character, seconds)` 則是 root 在這個角色上或它底下的鏈，從沒啟用過的也算。這兩個只在 Play Mode 有效。`YaspChain.Settle` 在[預覽](preview.md)裡也有效。
 
 每跑一秒，花的工夫和實際動一秒一樣。秒數是負數、NaN 或無限大時，會丟出 `ArgumentOutOfRangeException`。
 
@@ -633,7 +633,7 @@ public sealed class DragBone
 - **先跑幾秒：** `Settle(chain, seconds)` 讓鏈在下一幀一開始，先在原地跑這麼久。`Settle(seconds)` 對所有的鏈都這樣做。
 - **暫停：** `SetChainPaused` 讓鏈從下一幀開始停住，直到再設一次。骨頭停在原地。
 - **從某個姿勢接下去：** `SetResumePose` 給一個關節它現在顯示的 local 姿勢，`ResumeChain` 讓鏈在下一幀從那裡開始，沒有任何速度。關節要傳它在 `ChainDescription` 的 `Nodes` 裡的索引。NaN：不知道，那一部分就從輸入姿勢開始。`ResumeChain` 要在 `scene.Block.SetChainActive` 之後呼叫。
-- **搭車：** `SetMovementBase` 給鏈一個車子或電梯的姿勢，用世界座標。每一幀之前都要設。基準是描述裡的節點時傳它的節點，不是就傳 -1。`ClearMovementBase` 拿掉它。
+- **搭車：** `SetMovementBase` 給鏈一個車子或電梯的姿勢，用世界座標。每一幀之前都要設。基準是描述裡的節點時傳它的節點，不是就傳 -1。`ClearMovementBase` 拿掉它。要換成另一個基準時，先呼叫 `ClearMovementBase`，在沒有基準的情況下跑一幀，再設新的。不然兩個基準之間的距離會讓骨頭擺動。
 
 ### 全域 collider
 
