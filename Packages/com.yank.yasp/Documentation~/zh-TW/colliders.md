@@ -2,6 +2,12 @@
 
 **YASP Collider** 是骨頭會撞到的形狀。放在鏈的 **Colliders** 清單裡，那條鏈才會碰到它；打開 **Global** 的話，所有的鏈都會碰到。一個 collider 可以放進很多條鏈的清單，別的角色的鏈也可以。
 
+![球在左邊穿過尾巴，在右邊把尾巴頂起來。][colliders-demo]
+
+兩邊用的是同一顆球。改的是鏈上的 **Radius**，左邊是 0，右邊是 0.12 公尺。
+
+[colliders-demo]: ../../../../Images/colliders.webp
+
 想一次幫角色的身體放好 collider，用 YASP Manager 的 [Body 分頁](#body-分頁)。
 
 | 設定 | 預設 | 範圍 | 作用 |

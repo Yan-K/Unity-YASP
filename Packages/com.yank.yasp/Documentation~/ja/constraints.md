@@ -11,6 +11,12 @@
 | **YASP Aim Constraint** | 回転。オブジェクトの 1 つの軸がソースを向きます |
 | **YASP Look At Constraint** | 同じ動きを Z 軸で行います。設定は少なめです |
 
+![Fig の体は動かず、頭だけが星の動きを追います。][constraints-demo]
+
+頭の **YASP Aim Constraint** には星だけをソースとして指定しています。Fig の顔は頭のローカル −Z 方向を向いているので、**Aim Axis** は `(0, 0, -1)` です。
+
+[constraints-demo]: ../../../../Images/constraints.webp
+
 コンストレイントは 1 フレームに 1 回、同じボーンの物理より前に実行されます。[順序とテレポート](order-and-teleports.md#コンストレイントとチェーン)を見てください。
 
 ## 設定の手順

@@ -23,6 +23,12 @@ How to install it and set up a first tail is in the README of the repo.
 
 All components are in **Add Component > YASP**.
 
+![Fig jumps and lands. The tail and scarf keep swinging for a moment.][chains-demo]
+
+Fig, the flying squirrel courier, was made for this guide. We recorded the close-ups in Unity Player with YASP running and added lines and labels using the positions and values from each frame. [Preview](preview.md) and [YASP Manager](manager.md) also show the Unity Editor in Edit Mode, with the Scene view and its gizmos beside the controls.
+
+[chains-demo]: ../../../Images/chains.webp
+
 ## Samples
 
 Import them in the Package Manager: select YASP, then **Samples**.

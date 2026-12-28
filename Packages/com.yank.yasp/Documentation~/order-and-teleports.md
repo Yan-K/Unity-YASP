@@ -89,6 +89,12 @@ The Timeline sample has a marker that resets the motion of chains, and can settl
 
 The hair of a character in a car swings whenever the car speeds up or turns. Assign the car to **Movement Base**, and the way that it moves and turns doesn't swing the bones. The way that the character moves in it still does.
 
+![The tail and scarf sway as the lift starts and stops on the left. On the right they ride with the lift.][movement-base-demo]
+
+On the left, **Movement Base** is empty. On the right, both the tail and scarf use the lift as their base.
+
+[movement-base-demo]: ../../../Images/movement-base.webp
+
 - Teleports count relative to it too, so a fast car isn't a teleport.
 - Gravity and wind stay as they are in the world.
 - `YaspSimulation.SetMovementBase` sets it on all chains of a character at once, for getting on and off. See [Scripting](scripting.md#ride-on-something).

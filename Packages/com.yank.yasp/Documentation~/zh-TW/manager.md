@@ -8,6 +8,12 @@
 
 Grabber、Mouse Grabber 和 Animator Output 不會列出來。
 
+![左側 Scene view 裡的 Fig 左右移動，右側 YASP Manager 選取了 Tail 這條鏈。][editor-manager]
+
+在 Unity Editor 把 **Test Motion** 設成 **Swing**，**Show in Scene View** 設成 **All**。看看 Fig 換方向時，尾巴尖端怎麼動。
+
+[editor-manager]: ../../../../Images/editor-manager.webp
+
 ## 清單
 
 - 清單上面的搜尋框：名稱、路徑、種類和形狀裡沒有每一個搜尋字詞的列，會被藏起來。旁邊顯示有幾個，有被藏起來的時候像是「3 of 12 chains」。

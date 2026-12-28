@@ -89,6 +89,12 @@ Timeline 範例有一個標記，Timeline 經過它時會重設鏈的動作，�
 
 角色坐在車上時，車子一加速或轉彎，頭髮就會晃。把車子指定給 **Movement Base**，車子的移動和轉動就不會讓骨頭晃。角色在車裡的移動還是會。
 
+![左邊的升降台啟動和停下時，尾巴和圍巾都會晃。右邊的尾巴和圍巾跟著升降台平穩移動。][movement-base-demo]
+
+左邊的 **Movement Base** 留空，右邊的尾巴和圍巾都指定同一座升降台。
+
+[movement-base-demo]: ../../../../Images/movement-base.webp
+
 - 瞬移也相對它來算，所以快速的車子不會被當成瞬移。
 - 重力和風照舊以世界為準。
 - `YaspSimulation.SetMovementBase` 可以一次設定一個角色所有的鏈，上下車時用。見[腳本](scripting.md#搭車setmovementbase)。

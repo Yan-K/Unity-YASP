@@ -2,6 +2,12 @@
 
 A hand can hold a bone of a chain and pull it: a **YASP Grabber**, the mouse, or a script. When it lets go, the bones swing back. When it lets go with a pose, they keep the shape that it left them in.
 
+![Both tails are pulled up together. The left one swings back when released. The right one stays up until the pose is cleared.][grabbing-demo]
+
+On the left, `Release` lets the tail swing back. On the right, `ReleaseAndPose` keeps the shape until `ClearPose`.
+
+[grabbing-demo]: ../../../Images/grabbing.webp
+
 Nothing can be grabbed from the start. Switch on **Can Be Grabbed** of each chain that may be held, and **Can Be Posed** where it may keep a shape. They are in the **Options** of the chain, see [Chains](chains.md#options). Then any hand can hold it, also one of another character.
 
 ## How the bones follow

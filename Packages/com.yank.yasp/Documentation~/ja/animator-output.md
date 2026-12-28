@@ -2,6 +2,12 @@
 
 **YASP Animator Output** は、チェーンの状態を Animator のパラメーターに書き込みます。たとえば、しっぽが揺れている間や、手が髪をつかんでいる間に、別の表情を見せることができます。
 
+![しっぽをつかむと Fig が驚いた顔になり、手を離したあともしっぽが揺れて角度が変わります。][animator-output-demo]
+
+この例では `Grabbed` で表情を切り替えます。手を離したあとも、しっぽの先が揺れる間は `Angle` が変わります。
+
+[animator-output-demo]: ../../../../Images/animator-output.webp
+
 | 設定 | 初期値 | 効果 |
 |---|---|---|
 | **Chain** | None | 読み取るチェーンです。 |

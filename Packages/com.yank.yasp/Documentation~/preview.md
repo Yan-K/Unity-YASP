@@ -4,6 +4,12 @@
 
 The **Preview** button at the top of chains, colliders and constraints moves the whole character without Play Mode. Drag the character around in the Scene view, and change settings while it moves. Nothing in the scene changes, except for the settings that you change: those stay. **Stop Preview** ends it.
 
+![In Unity’s Scene view, the green sphere pushes Fig’s tail aside. The Inspector shows YASP Chain with Preview running.][editor-preview]
+
+In Edit Mode, move the collider to see where it touches the chain. YASP draws the green wireframe and blue joints in the Scene view. Fig’s demo adds the translucent surface to make the sphere easier to see.
+
+[editor-preview]: ../../../Images/editor-preview.webp
+
 YASP Manager has it too, with more: see [In YASP Manager](#in-yasp-manager).
 
 The preview stops and puts the bones back when you
@@ -43,6 +49,12 @@ The foot of the window **Tools > YASP > YASP Manager**, below every tab, has the
   - **Bounce**: up and down.
   - **Animator Controller**: plays the controller that you assign next to it, such as a walk or a dance, without root motion. Only the poses of the bones that its clips animate reach the character. Blend shapes, objects that switch on and off and everything else that it animates stay as they are. State Machine Behaviours and Animation Events don't run.
 - **Show in Scene View**: see [Scene view](#scene-view).
+
+![Swing moves Fig sideways, Turn rotates the body and Bounce moves it up and down.][preview-demo]
+
+The clip recreates **Swing**, **Turn** and **Bounce** in Unity Player. The timing is adjusted so the three motions loop together.
+
+[preview-demo]: ../../../Images/preview.webp
 
 A preview that was started here goes on while you select something else. It stops when the window closes, or when you clear the root object or choose one below another object at the top of the hierarchy. Speed and Test Motion change the preview of the root object of the window while the window is open, also one that was started elsewhere.
 

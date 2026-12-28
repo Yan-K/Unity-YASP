@@ -6,6 +6,10 @@
 
 Unity 的骨骼物理和 constraint。讓頭髮、裙子和尾巴晃動，讓物件跟著別的物件動。
 
+![Fig 跳起再落地，尾巴和圍巾跟著擺動，慢慢停下來。][chains-demo]
+
+[chains-demo]: Images/chains.webp
+
 - 骨頭組成的鏈，有彈簧、重力、角度限制和伸縮
 - 球、膠囊和平面的 collider，也有全域的，每個角色的鏈都會碰到
 - YASP Manager 的 Body 分頁，幫角色的身體放上 collider
@@ -55,6 +59,12 @@ https://github.com/Yan-K/Unity-YASP.git?path=/Packages/com.yank.yasp
 2. 按 **Add Component**，選 **YASP > YASP Chain**。它會讓這根骨頭和底下的所有骨頭動。
 3. 按 Inspector 裡那條線右邊的 **Presets**，選 **Tail**。
 4. 按鏈最上面的 **Preview**，在 Scene view 裡拖曳或轉動角色。尾巴會落在後面，晃過靜止姿勢，再慢慢停下來。它在動的時候可以改數值，改了會留著。按 **Stop Preview** 結束。
+
+![左側 Scene view 裡的 Fig 左右移動，右側 YASP Manager 選取了 Tail 這條鏈。][editor-manager]
+
+想讓角色自動左右移動，可以在 [YASP Manager](Packages/com.yank.yasp/Documentation~/zh-TW/manager.md) 把 **Test Motion** 設成 **Swing**。
+
+[editor-manager]: Images/editor-manager.webp
 
 接下來可以改這些：
 

@@ -2,6 +2,12 @@
 
 手可以抓住鏈的一根骨頭並拉動它：可以是 **YASP Grabber**、滑鼠或腳本。手放開時，骨頭會晃回去。手放開並留下姿勢時，骨頭會維持手留下的形狀。
 
+![兩條尾巴一起被拉高。放手後左邊晃回去，右邊維持抬起的姿勢，直到清除姿勢。][grabbing-demo]
+
+左邊用 `Release` 放手。右邊用 `ReleaseAndPose` 留下姿勢，直到呼叫 `ClearPose`，尾巴才晃回去。
+
+[grabbing-demo]: ../../../../Images/grabbing.webp
+
 一開始什麼都抓不到。每條可以被抓的鏈，打開 **Can Be Grabbed**；可以留下形狀的，再打開 **Can Be Posed**。它們在鏈的 **Options** 裡，見[鏈](chains.md#options)。打開之後，任何一隻手都能抓它，別的角色的手也可以。
 
 ## 骨頭怎麼跟上

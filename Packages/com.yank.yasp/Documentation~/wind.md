@@ -2,6 +2,12 @@
 
 **YASP Wind** blows on every chain in the scene, also on those of other characters. It blows along the Z axis of its object, the blue one of the Move tool.
 
+![The scarf lifts in the wind while the tail stays still.][wind-demo]
+
+The same wind reaches both chains. **Wind** is 1 on the scarf and 0 on the tail.
+
+[wind-demo]: ../../../Images/wind.webp
+
 | Setting | Default | Range | What it does |
 |---|---|---|---|
 | **Strength** | 0.3 | 0 to 1 | How far the wind takes the bones toward where it blows, as a part of the whole way. 1: all the way. |

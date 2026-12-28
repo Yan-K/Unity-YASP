@@ -8,6 +8,12 @@
 
 Grabber、Mouse Grabber、Animator Output は一覧に表示されません。
 
+![左の Scene ビューで Fig が左右に動き、右の YASP Manager では Tail のチェーンが選択されています。][editor-manager]
+
+Unity Editor で **Test Motion** を **Swing** に、**Show in Scene View** を **All** に設定します。Fig が折り返すときのしっぽの先に注目してください。
+
+[editor-manager]: ../../../../Images/editor-manager.webp
+
 ## 一覧
 
 - 一覧の上の検索欄に入力すると、名前、パス、種類、形状のどこかにすべての単語が含まれる行だけが残り、ほかの行は隠れます。横には数が表示され、隠れた行がある間は「3 of 12 chains」のようになります。

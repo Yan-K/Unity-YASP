@@ -8,6 +8,12 @@
 
 Grabbers, Mouse Grabbers and Animator Outputs aren't listed.
 
+![The Scene view shows Fig swaying beside YASP Manager with the Tail chain selected.][editor-manager]
+
+In the Unity Editor, set **Test Motion** to **Swing** and **Show in Scene View** to **All**. Watch the tip of the tail as Fig changes direction.
+
+[editor-manager]: ../../../Images/editor-manager.webp
+
 ## Lists
 
 - The search above the list hides the rows that don't have every word of it in their name, their path, their kind or their shape. Beside it is how many there are, such as "3 of 12 chains" while some are hidden.

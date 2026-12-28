@@ -2,6 +2,12 @@
 
 **YASP Animator Output** writes what a chain is doing to parameters of an Animator, for example to show another expression while a tail swings, or while a hand holds the hair.
 
+![Fig looks surprised when the tail is grabbed. The angle keeps changing as the tail swings back.][animator-output-demo]
+
+In this example, `Grabbed` switches the expression. `Angle` keeps changing after release as the tip swings back.
+
+[animator-output-demo]: ../../../Images/animator-output.webp
+
 | Setting | Default | What it does |
 |---|---|---|
 | **Chain** | None | The chain to read. |

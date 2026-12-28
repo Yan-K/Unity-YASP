@@ -23,6 +23,12 @@ Unity 2022.3 以降で使える、ボーンの物理とコンストレイント�
 
 コンポーネントはすべて **Add Component > YASP** にあります。
 
+![Fig が着地したあとも、しっぽとマフラーがしばらく揺れます。][chains-demo]
+
+郵便配達をするモモンガの Fig は、このガイドのために作ったキャラクターです。キャラクターのアップは YASP を動かしながら Unity Player で録画し、各フレームの位置や値に合わせて線やラベルを重ねました。[プレビュー](preview.md)と [YASP Manager](manager.md) には、Unity Editor の Edit Mode で、ギズモを表示した Scene ビューと操作画面を並べた録画もあります。
+
+[chains-demo]: ../../../../Images/chains.webp
+
 ## サンプル
 
 Package Manager で YASP を選び、**Samples** からインポートします。

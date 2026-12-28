@@ -4,6 +4,12 @@
 
 鏈、collider 和 constraint 最上面的 **Preview** 按鈕，可以不進 Play Mode 就讓整個角色動起來。在 Scene view 裡拖著角色走，邊動邊改設定。場景裡什麼都不會被改，除了你改的設定：那些會留著。按 **Stop Preview** 結束。
 
+![Unity Scene view 裡，綠色球把 Fig 的尾巴推開。右側 Inspector 顯示正在預覽的 YASP Chain。][editor-preview]
+
+在 Edit Mode 移動 collider，就能看到鏈在哪裡碰到它。綠色線框和藍色關節是 YASP 的 Gizmo。Fig 的示範場景另外加了半透明球面，方便看清碰撞位置。
+
+[editor-preview]: ../../../../Images/editor-preview.webp
+
 YASP Manager 也有，而且功能更多：見[在 YASP Manager 裡](#在-yasp-manager-裡)。
 
 遇到下面這些情況，預覽會停止，並把骨頭放回去：
@@ -43,6 +49,12 @@ YASP Manager 也有，而且功能更多：見[在 YASP Manager 裡](#在-yasp-m
   - **Bounce**：上下移動。
   - **Animator Controller**：播放旁邊指定的 controller，例如走路或跳舞，不含 root motion。只有它的 clip 有動到的骨頭姿勢會傳到角色身上。Blend shape、開關物件和它動到的其他東西都維持原樣。State Machine Behaviour 和 Animation Event 不會執行。
 - **Show in Scene View**：見 [Scene view](#scene-view)。
+
+![Swing 讓 Fig 左右移動，Turn 讓身體轉向，Bounce 則上下移動。][preview-demo]
+
+圖中從左到右是用 Unity Player 重現的 **Swing**、**Turn** 和 **Bounce**。為了讓三個動作同步循環，示範時調整了節奏。
+
+[preview-demo]: ../../../../Images/preview.webp
 
 從這裡開始的預覽，選取別的東西時會繼續跑。關閉視窗，或清掉 root object、換成頂端物件不同的 root object 時才停止。視窗開著時，Speed 和 Test Motion 會改變視窗的 root object 的預覽，從別的地方開始的也一樣。
 

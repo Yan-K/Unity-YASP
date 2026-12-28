@@ -6,6 +6,10 @@
 
 Bone physics and constraints for Unity. Hair, skirts and tails swing, and objects follow others.
 
+![Fig jumps and lands. The tail and scarf keep swinging for a moment.][chains-demo]
+
+[chains-demo]: Images/chains.webp
+
 - Chains of bones with springs, gravity, angle limits and stretch
 - Sphere, capsule and plane colliders, also global ones that the chains of every character collide with
 - The Body tab of YASP Manager, which places colliders on the body of a character
@@ -55,6 +59,12 @@ You need a character with a tail made of bones, each one the child of the one be
 2. Click **Add Component** and choose **YASP > YASP Chain**. It moves this bone and everything below it.
 3. Click **Presets** on the right of the line in the Inspector, and choose **Tail**.
 4. Click **Preview** at the top of the chain, and drag or turn the character in the Scene view. The tail falls behind, swings past its rest pose and settles. Change the values while it moves: they stay. **Stop Preview** ends it.
+
+![The Scene view shows Fig swaying beside YASP Manager with the Tail chain selected.][editor-manager]
+
+To try a side-to-side motion without dragging, set **Test Motion** to **Swing** in [YASP Manager](Packages/com.yank.yasp/Documentation~/manager.md).
+
+[editor-manager]: Images/editor-manager.webp
 
 Change these next:
 

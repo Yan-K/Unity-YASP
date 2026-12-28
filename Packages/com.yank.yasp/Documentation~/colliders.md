@@ -2,6 +2,12 @@
 
 **YASP Collider** is a shape that bones bump into. It works for the chains that have it in their **Colliders** list, and with **Global** for all chains. One collider can be in the lists of many chains, also of other characters.
 
+![The sphere passes through the tail on the left and lifts it on the right.][colliders-demo]
+
+Both sides use the same sphere. The **Radius** on the chain is 0 on the left and 0.12 m on the right.
+
+[colliders-demo]: ../../../Images/colliders.webp
+
 To give the body of a character its colliders in one step, use the [Body tab](#body-tab) of YASP Manager.
 
 | Setting | Default | Range | What it does |

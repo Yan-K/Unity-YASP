@@ -6,6 +6,10 @@
 
 Unity 用のボーン物理とコンストレイントです。髪、スカート、しっぽを揺らしたり、オブジェクトをほかのオブジェクトに追従させたりできます。
 
+![Fig が着地したあとも、しっぽとマフラーがしばらく揺れます。][chains-demo]
+
+[chains-demo]: Images/chains.webp
+
 - ばね、重力、角度の制限、伸び縮みのあるボーンのチェーン
 - 球、カプセル、平面のコライダー。すべてのキャラクターのチェーンがぶつかるグローバルコライダーもあります
 - キャラクターの体にコライダーを配置する、YASP Manager の Body タブ
@@ -55,6 +59,12 @@ https://github.com/Yan-K/Unity-YASP.git?path=/Packages/com.yank.yasp
 2. **Add Component** をクリックし、**YASP > YASP Chain** を選びます。このボーンと、その下にあるすべてのボーンが動くようになります。
 3. Inspector で、線の右にある **Presets** をクリックし、**Tail** を選びます。
 4. チェーンの一番上にある **Preview** をクリックし、Scene ビューでキャラクターをドラッグしたり回したりします。しっぽは遅れて付いてきて、静止ポーズを通り過ぎて揺れ、やがて落ち着きます。動いている間に値を変えられます。変えた値はそのまま残ります。**Stop Preview** で終わります。
+
+![左の Scene ビューで Fig が左右に動き、右の YASP Manager では Tail のチェーンが選択されています。][editor-manager]
+
+キャラクターを自動で左右に動かすには、[YASP Manager](Packages/com.yank.yasp/Documentation~/ja/manager.md) の **Test Motion** を **Swing** に設定します。
+
+[editor-manager]: Images/editor-manager.webp
 
 次に変えるとよい設定：
 

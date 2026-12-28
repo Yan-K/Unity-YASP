@@ -2,6 +2,10 @@
 
 **YASP Chain** moves a bone and everything below it. One component on the first bone is enough for a whole tail or strand of hair.
 
+![Fig jumps and lands. The tail and scarf keep swinging for a moment.][chains-demo]
+
+[chains-demo]: ../../../Images/chains.webp
+
 The bones swing around their rest pose. That is the pose they have when the chain is switched on for the first time. See [Order and teleports](order-and-teleports.md#switching-off-and-on).
 
 A line goes across the middle of the Inspector. Above it is what belongs to this chain only: the bones, **Collision** and **Options**. Below it is what a preset applies: **Motion**, **Limits**, **Stretch** and **Grab**. See [Presets](#presets).
@@ -67,6 +71,12 @@ YASP comes with four, at the top of the menu. All use Simple and a cone as the l
 They are a start: apply one, change the settings of the chain, and save them with **Save as New Preset…** as a preset of your own. Those of the project are in the menu below the ones of YASP. The files that come with YASP can't be changed if it was installed with Git.
 
 ## Motion
+
+![The same jump with Sway at 0 on the left and 0.52 on the right. The tail on the right keeps swinging longer.][sway-demo]
+
+Watch the tip of the tail after landing. Only the tail's **Sway** differs between the two sides.
+
+[sway-demo]: ../../../Images/sway.webp
 
 | Setting | Default | Range | What it does |
 |---|---|---|---|

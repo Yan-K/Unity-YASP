@@ -2,6 +2,10 @@
 
 **YASP Chain** 會讓一根骨頭和它底下的所有骨頭晃動。一整條尾巴或一撮頭髮，只要在第一根骨頭上放一個就夠了。
 
+![Fig 跳起再落地，尾巴和圍巾跟著擺動，慢慢停下來。][chains-demo]
+
+[chains-demo]: ../../../../Images/chains.webp
+
 骨頭繞著靜止姿勢晃。靜止姿勢就是鏈第一次啟用時骨頭的姿勢。見[順序和瞬移](order-and-teleports.md#關掉再打開)。
 
 Inspector 中間有一條線。線上面是只屬於這條鏈的設定：骨頭、**Collision** 和 **Options**。線下面是 preset 會套用的設定：**Motion**、**Limits**、**Stretch** 和 **Grab**。見 [Presets](#presets)。
@@ -67,6 +71,12 @@ YASP 附了四個，在選單的最上面。都用 Simple，限制是圓錐：
 它們只是起點：套用一個，改鏈的設定，再用 **Save as New Preset…** 存成自己的 preset。專案裡的 preset 在選單裡排在 YASP 附的下面。用 Git 安裝時，YASP 附的檔案不能改。
 
 ## Motion
+
+![同一次跳躍，左邊的 Sway 是 0，右邊是 0.52。右邊的尾巴晃得比較久。][sway-demo]
+
+留意落地後的尾巴尖端。左右兩邊只有尾巴的 **Sway** 不同。
+
+[sway-demo]: ../../../../Images/sway.webp
 
 | 設定 | 預設 | 範圍 | 作用 |
 |---|---|---|---|

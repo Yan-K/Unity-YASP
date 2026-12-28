@@ -4,6 +4,10 @@
 
 Bone physics and constraints for Unity 2022.3 and newer.
 
+![Fig jumps and lands. The tail and scarf keep swinging for a moment.][chains-demo]
+
+[chains-demo]: https://github.com/Yan-K/Unity-YASP/raw/main/Images/chains.webp
+
 - Chains of bones with springs, gravity, angle limits, stretch and wind
 - Sphere, capsule and plane colliders, also global ones that the chains of every character collide with, and the Body tab of YASP Manager, which places them on the body of a character
 - Grabbing and posing bones with hands, the mouse or scripts

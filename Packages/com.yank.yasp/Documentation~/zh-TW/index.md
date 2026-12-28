@@ -23,6 +23,12 @@ Unity 的骨骼物理和 constraint，支援 Unity 2022.3 以上。
 
 所有元件都在 **Add Component > YASP** 底下。
 
+![Fig 跳起再落地，尾巴和圍巾跟著擺動，慢慢停下來。][chains-demo]
+
+飛鼠郵差 Fig 是這份手冊的原創角色。角色特寫在 Unity Player 執行 YASP 時錄製，再依每幀的位置和讀值加上骨架、輪廓和標示。[預覽](preview.md) 和 [YASP Manager](manager.md) 另有 Unity Editor 的 Edit Mode 實錄，並排顯示 Scene view、Gizmo 和操作面板。
+
+[chains-demo]: ../../../../Images/chains.webp
+
 ## 範例
 
 在 Package Manager 選 YASP，再到 **Samples** 匯入。

@@ -11,6 +11,12 @@ A constraint makes an object follow others, its sources. There are six:
 | **YASP Aim Constraint** | The rotation, so that one axis of the object points at the sources |
 | **YASP Look At Constraint** | The same with the Z axis, and fewer settings |
 
+![Fig turns to face a moving star while the body stays still.][constraints-demo]
+
+The star is the only source of the **YASP Aim Constraint** on Fig's head. Fig faces along the head's local −Z axis, so **Aim Axis** is set to `(0, 0, -1)`.
+
+[constraints-demo]: ../../../Images/constraints.webp
+
 Constraints run once a frame, before the physics of the same bone. See [Order and teleports](order-and-teleports.md#constraints-and-chains).
 
 ## Set one up

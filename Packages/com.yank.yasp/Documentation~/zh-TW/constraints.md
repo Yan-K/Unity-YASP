@@ -11,6 +11,12 @@ constraint 讓一個物件跟著其他物件動，這些物件叫做來源。總
 | **YASP Aim Constraint** | 旋轉，讓物件的某一軸指向來源 |
 | **YASP Look At Constraint** | 同上，固定用 Z 軸，設定比較少 |
 
+![Fig 的頭轉向移動中的星星，身體留在原位。][constraints-demo]
+
+星星是頭部 **YASP Aim Constraint** 唯一的來源。Fig 的臉朝向頭部的局部 −Z 軸，所以 **Aim Axis** 設為 `(0, 0, -1)`。
+
+[constraints-demo]: ../../../../Images/constraints.webp
+
 constraint 每幀跑一次，在同一根骨頭的物理之前。見[順序和瞬移](order-and-teleports.md#constraint-和鏈)。
 
 ## 設定步驟

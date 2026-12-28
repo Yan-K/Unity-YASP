@@ -2,6 +2,12 @@
 
 **YASP Animator Output** 把鏈現在的狀態寫進 Animator 的參數，例如尾巴晃動時、或手抓著頭髮時換一個表情。
 
+![尾巴被抓住時 Fig 露出驚訝的表情。放手後尾巴晃回去，角度還在變。][animator-output-demo]
+
+這裡用 `Grabbed` 切換表情。放手後，`Angle` 還會隨著尾巴尖端的擺動而改變。
+
+[animator-output-demo]: ../../../../Images/animator-output.webp
+
 | 設定 | 預設 | 作用 |
 |---|---|---|
 | **Chain** | None | 要讀的鏈。 |
