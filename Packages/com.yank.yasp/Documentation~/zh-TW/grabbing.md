@@ -8,7 +8,9 @@
 
 [grabbing-demo]: ../../../../Images/grabbing.webp
 
-一開始什麼都抓不到。每條可以被抓的鏈，打開 **Can Be Grabbed**；可以留下形狀的，再打開 **Can Be Posed**。它們在鏈的 **Options** 裡，見[鏈](chains.md#options)。打開之後，任何一隻手都能抓它，別的角色的手也可以。
+想先在 Edit Mode 試試手感，可以[直接在 Scene view 裡拉動鏈](#在-scene-view-裡)，不用改鏈的設定。
+
+要在 Play Mode 裡抓住鏈，請在鏈的 [Options](chains.md#options) 打開 **Can Be Grabbed**。想讓它保留姿勢，再打開 **Can Be Posed**。這兩個選項預設都關著。允許抓取後，別的角色的手也能抓住這條鏈。
 
 ## 骨頭怎麼跟上
 
@@ -59,7 +61,17 @@
 
 ## 在 Scene view 裡
 
-Scene view 的工具 **Grab YASP Chain**（或按 Shift+G），可以在預覽中或 Play Mode 裡用滑鼠拉骨頭。見[預覽和 Scene view](preview.md#grab-yasp-chain)。
+想在 Edit Mode 試試尾巴放手後怎麼回彈，鏈上的 **Can Be Grabbed** 可以先不勾。
+
+1. 選取角色，在 Scene view 工具列選 **Grab YASP Chain**（Shift+G）。預設會自動開始預覽。如果關了 **Auto Preview**，在鏈的 Inspector 按 **Preview**。
+2. 在 Tool Settings 打開 **All Chains**。拉住 Fig 尾巴的白色尖端附近，上下拖曳再放手，看看尾巴怎麼擺回來。
+3. 換成別的工具，**Auto Preview** 開始的預覽就會停止。如果是自己先按了 **Preview**，換工具後預覽會繼續。
+
+![打開 All Chains 後，上下拉動 Fig 的尾巴再放手，尾巴隨即回彈。Inspector 裡的 Can Be Grabbed 一直沒有勾選。][editor-grab]
+
+[editor-grab]: ../../../../Images/editor-grab.webp
+
+**All Chains** 只影響預覽。進入 Play Mode 後，要抓的鏈仍需打開 **Can Be Grabbed**。見[預覽和 Scene view](preview.md#grab-yasp-chain)。
 
 預覽中，鏈不會送出事件，`IsGrabbed` 也一直是 false。
 

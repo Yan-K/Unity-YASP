@@ -38,7 +38,7 @@ When no bone can move, such as in a chain of one bone, the top row of the Inspec
 
 See [Colliders](colliders.md) and [Global colliders](colliders.md#global-colliders).
 
-With Radius 0, the top row of the Inspector points out when the chain could touch a sphere or capsule. Click it, and **Set Radius** below it sets the Radius to a fifth of the average length of the bones.
+With Radius 0, the top row of the Inspector points out when the chain could touch a sphere or capsule. Click it, and **Set Radius** below it sets the Radius to a fifth of the average length of the bones. You can then [adjust a single joint in the Scene view](preview.md#adjust-one-joint) or [set the same radius on several chains](manager.md#changing-several-at-once).
 
 ## Options
 
@@ -74,7 +74,7 @@ They are a start: apply one, change the settings of the chain, and save them wit
 
 ![The same jump with Sway at 0 on the left and 0.52 on the right. The tail on the right keeps swinging longer.][sway-demo]
 
-Watch the tip of the tail after landing. Only the tail's **Sway** differs between the two sides.
+Watch the tip of the tail after landing. Only the tail’s **Sway** differs between the two sides. You can [adjust Sway while a motion repeats](preview.md#in-yasp-manager) in YASP Manager.
 
 [sway-demo]: ../../../Images/sway.webp
 

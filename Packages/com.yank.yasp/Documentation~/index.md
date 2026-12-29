@@ -4,7 +4,7 @@
 
 Bone physics and constraints for Unity 2022.3 and newer.
 
-How to install it and set up a first tail is in the README of the repo.
+The repo’s README covers installation and your first tail. To fine-tune it, jump to [six Edit Mode examples](#tuning-in-edit-mode).
 
 | Page | What it is about |
 |---|---|
@@ -26,9 +26,22 @@ All components are in **Add Component > YASP**.
 
 ![Fig jumps and lands. The tail and scarf keep swinging for a moment.][chains-demo]
 
-Fig, the flying squirrel courier, was made for this guide. We recorded the close-ups in Unity Player with YASP running and added lines and labels using the positions and values from each frame. [Preview](preview.md) and [YASP Manager](manager.md) also show the Unity Editor in Edit Mode, with the Scene view and its gizmos beside the controls.
+Fig, the flying squirrel courier, was made for this guide. We recorded the close-ups in Unity Player with YASP running and added lines and labels using the positions and values from each frame.
 
 [chains-demo]: ../../../Images/chains.webp
+
+## Tuning in Edit Mode
+
+Select a character and open **Tools > YASP > YASP Manager**. You can keep the same motion running while you adjust the settings. In these Unity Editor recordings, the yellow ring shows when the mouse button is down.
+
+| I want to… | Watch Fig in the Editor |
+|---|---|
+| Compare two settings on the same motion | [Lower Sway while Swing runs](preview.md#in-yasp-manager) |
+| Change several chains at once | [Set the radius of the tail and scarf together](manager.md#changing-several-at-once) |
+| Find out why a chain goes through a sphere | [Filter the list and fix a zero radius](manager.md#problems) |
+| Fit a collider by eye | [Drag the sphere’s edge with Edit YASP](preview.md#fit-a-collider-to-the-character) (Shift+E) |
+| Give one joint a larger radius | [Switch from Value to This bone](preview.md#adjust-one-joint) (Shift+E) |
+| Check how a bone springs back | [Pull and release the tail with All Chains](grabbing.md#in-the-scene-view) (Shift+G) |
 
 ## Samples
 

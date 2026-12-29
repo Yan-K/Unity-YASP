@@ -4,7 +4,7 @@
 
 Unity 的骨骼物理和 constraint，支援 Unity 2022.3 以上。
 
-安裝方法和第一條尾巴的做法，寫在 repo 的 README。
+安裝方法和第一條尾巴的做法，寫在 repo 的 README。想調整手感，可以直接看 [6 個 Edit Mode 操作示範](#在-edit-mode-調物理)。
 
 | 頁面 | 內容 |
 |---|---|
@@ -26,9 +26,22 @@ Unity 的骨骼物理和 constraint，支援 Unity 2022.3 以上。
 
 ![Fig 跳起再落地，尾巴和圍巾跟著擺動，慢慢停下來。][chains-demo]
 
-飛鼠郵差 Fig 是這份手冊的原創角色。角色特寫在 Unity Player 執行 YASP 時錄製，再依每幀的位置和讀值加上骨架、輪廓和標示。[預覽](preview.md) 和 [YASP Manager](manager.md) 另有 Unity Editor 的 Edit Mode 實錄，並排顯示 Scene view、Gizmo 和操作面板。
+飛鼠郵差 Fig 是這份手冊的原創角色。角色特寫在 Unity Player 執行 YASP 時錄製，再依每幀的位置和讀值加上骨架、輪廓和標示。
 
 [chains-demo]: ../../../../Images/chains.webp
+
+## 在 Edit Mode 調物理
+
+選取角色，打開 **Tools > YASP > YASP Manager**，就能讓角色反覆做同一個動作，邊看邊調。下面的示範都錄自 Unity Editor。游標旁的黃圈表示按住滑鼠。
+
+| 我想要… | 看 Fig 的操作示範 |
+|---|---|
+| 用同一個動作比較兩組設定 | [在 Swing 預覽中調低 Sway](preview.md#在-yasp-manager-裡) |
+| 一次改好幾條鏈 | [一起設定尾巴和圍巾的半徑](manager.md#一次修改好幾個) |
+| 找出尾巴穿過球的原因 | [篩出有問題的鏈，用 Set Radius 補上碰撞半徑](manager.md#問題) |
+| 看著角色調整碰撞範圍 | [用 Edit YASP 拖曳球邊緣的把手](preview.md#調整球形-collider)（Shift+E） |
+| 只加大一個關節的半徑 | [從 Value 切到 This bone](preview.md#只調一個關節)（Shift+E） |
+| 試試骨頭放開後怎麼回彈 | [用 All Chains 拉住尾巴再放手](grabbing.md#在-scene-view-裡)（Shift+G） |
 
 ## 範例
 

@@ -2,7 +2,9 @@
 
 [繁體中文](zh-TW/manager.md) | [日本語](ja/manager.md)
 
-**Tools > YASP > YASP Manager** opens a window for the YASP components of one object and everything below it, for example a character. Select the character, or any part of it, before you open it, or drag an object into **Root Object** or onto the window, anywhere but on the Inspector below the list and the fields of Body: what is dropped becomes the root object. **×** beside it, which is there while there is one, clears it. Without a root object, the tabs list what is in all open scenes, or in the prefab that is open.
+Select any part of a character and open **Tools > YASP > YASP Manager**. You can [edit several chains together](#changing-several-at-once) and [find problems](#problems) without looking up each bone in the Hierarchy.
+
+**Root Object** sets the scope of the list. Drag an object into the field to work on it and everything below it. You can also drop it anywhere in the window except on the list’s Inspector or the fields in Body. Click **×** to list components in all open scenes, or in the open prefab.
 
 **Chains**, **Colliders** and **Constraints** list those of the root object. **Wind** lists every wind of the open scenes, as a wind blows on every character. **Body** places colliders on the body of a character, see [Colliders](colliders.md#body-tab). The preview at the bottom of the window, which is there while there is a root object, is in [Preview and Scene view](preview.md).
 
@@ -10,7 +12,7 @@ Grabbers, Mouse Grabbers and Animator Outputs aren't listed.
 
 ![The Scene view shows Fig swaying beside YASP Manager with the Tail chain selected.][editor-manager]
 
-In the Unity Editor, set **Test Motion** to **Swing** and **Show in Scene View** to **All**. Watch the tip of the tail as Fig changes direction.
+Set **Test Motion** to **Swing**, set **Show in Scene View** to **All** and click **Preview**. Watch the tip of Fig’s tail as the body changes direction. You can [adjust the swing while the preview runs](preview.md#in-yasp-manager).
 
 [editor-manager]: ../../../Images/editor-manager.webp
 
@@ -35,7 +37,15 @@ In a window at least 720 px wide, the list is on the left and the Inspector of t
 
 ## Changing several at once
 
-Below the list, or on its right, is the Inspector of the selected ones. A change there changes all of them, as in the Inspector when several objects are selected. Each kind of constraint has its own Inspector, with the kind and how many are selected, such as "Aim Constraint (2)". Lists of different lengths, such as the **Colliders** of chains that have different ones, can't be changed together there. The buttons above the Inspector do that:
+In **Chains**, click Tail, then Shift-click Scarf. The dash in **Collision > Radius** means the two values differ. Enter 0.08 once. The blue outlines on both chains change together. Click each row in turn to check the new value.
+
+![In YASP Manager, Tail and Scarf are selected together. Both radii change to 0.08, and the blue outlines widen on Fig.][editor-batch]
+
+[editor-batch]: ../../../Images/editor-batch.webp
+
+Set **Show in Scene View** to **All** to keep both outlines visible when you switch rows. For a character with many hair strands, search for their common parent and select the rows you want. Hidden rows stay selected, so clear the search to check your selection before editing.
+
+The Inspector below or beside the list edits every selected component. Each kind of constraint gets its own Inspector with a count, such as "Aim Constraint (2)". To change lists of different lengths, such as chains with different numbers of colliders, use the buttons above the Inspector.
 
 - **Chains**:
   - **Presets** applies a preset to every selected chain. Each keeps its own **Radius**. **Save as New Preset…** saves the settings of one selected chain.
@@ -48,7 +58,17 @@ Every change of several at once is one step for Undo.
 
 ## Problems
 
-A row with a problem shows ⚠. The mouse on it shows what is wrong. At the bottom of the tab, a line says how many rows have a problem, such as "2 problems". **Show** there lists only those rows, and **Show All** beside the search lists all of them again.
+Fig’s tail passes through a sphere even though the sphere is in the chain’s **Colliders** list. The chain has a **Radius** of 0.
+
+1. At the bottom of **Chains**, click **Show** beside the problem count to see only the rows marked ⚠. Select Tail.
+2. Start **Preview** and click **Set Radius**. The tail moves clear of the sphere. Adjust the suggested radius to fit the tail.
+3. The row disappears from the filtered list once the problem is fixed. Click **Show All** beside the search box to see it again.
+
+![Show isolates Tail. Set Radius changes the chain’s radius from 0 to 0.041 and the sphere pushes Fig’s tail aside.][editor-fix-radius]
+
+[editor-fix-radius]: ../../../Images/editor-fix-radius.webp
+
+Hover over ⚠ on any row for details. If selecting Tail already shows **Radius is 0** at the bottom of the tab, you can go straight to **Set Radius**.
 
 Select a row with a problem, and the line says what is wrong with it in a few words, and how many more problems there are, such as "+2". Where YASP can fix it, there is a button for that, such as **Set Radius** or **Set Tip Offset**, which changes the selected ones. Click the text or ⌃ to show all of the problems in full above the line, with their buttons and the objects that they are about. **×** closes the line until a row is clicked again.
 

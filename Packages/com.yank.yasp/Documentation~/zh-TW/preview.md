@@ -10,7 +10,7 @@
 
 [editor-preview]: ../../../../Images/editor-preview.webp
 
-YASP Manager 也有，而且功能更多：見[在 YASP Manager 裡](#在-yasp-manager-裡)。
+還可以[用 YASP Manager 重複播放動作](#在-yasp-manager-裡)、[調整球的大小](#調整球形-collider)、[只改一個關節的半徑](#只調一個關節)，或[拉住尾巴再放手](grabbing.md#在-scene-view-裡)。
 
 遇到下面這些情況，預覽會停止，並把骨頭放回去：
 
@@ -37,7 +37,15 @@ YASP Manager 也有，而且功能更多：見[在 YASP Manager 裡](#在-yasp-m
 
 ### 在 YASP Manager 裡
 
-**Tools > YASP > YASP Manager** 視窗最下面、每個分頁底下，有視窗的 root object 的預覽。沒有 root object 時不會顯示：
+選取角色，打開 **Tools > YASP > YASP Manager**。只要指定了 **Root Object**，每個分頁下方都會出現預覽控制項。
+
+想比較兩組設定，可以讓角色反覆做同一個動作。在 **Chains** 選 Tail，把 **Test Motion** 設成 **Swing**，按 **Preview**。在 **Motion** 裡，確認 **Mode** 是 **Simple**，再把 **Sway** 從 0.8 拉到 0.17。比較 Fig 每次換方向時，尾巴的白色尖端會甩多遠。
+
+![Fig 左右移動，調低 Sway 後尾巴擺動的幅度變小。停止預覽時，Fig 回到原本的姿勢，Sway 保留在 0.17。][editor-tuning]
+
+[editor-tuning]: ../../../../Images/editor-tuning.webp
+
+再按一次 **Preview**，Fig 會回到原本的姿勢，**Sway** 仍是 0.17。想從同一個姿勢開始比較，預覽中每次改完數值就按 **Restart**。動作太快看不清楚時，可以把 **Speed** 調低。
 
 - **Preview** 開始和停止預覽。在分頁裡的修改直接寫進元件，所以預覽馬上看得到，而且會留著。
 - **Grab** 選 **Grab YASP Chain**；已經選著時，換回之前的工具。打開 **Auto Preview** 時，工具會開始視窗的 root object 的預覽，而不是選取的角色，換成別的工具時再停掉。已經在跑的預覽照原樣使用。
@@ -48,7 +56,7 @@ YASP Manager 也有，而且功能更多：見[在 YASP Manager 裡](#在-yasp-m
   - **Turn**：繞著它的上方軸轉，左右各 60°。
   - **Bounce**：上下移動。
   - **Animator Controller**：播放旁邊指定的 controller，例如走路或跳舞，不含 root motion。只有它的 clip 有動到的骨頭姿勢會傳到角色身上。Blend shape、開關物件和它動到的其他東西都維持原樣。State Machine Behaviour 和 Animation Event 不會執行。
-- **Show in Scene View**：見 [Scene view](#scene-view)。
+- 把 **Show in Scene View** 設成 **None**，就能像示範中一樣藏起藍色線框，看清角色的輪廓。見 [Scene view](#scene-view)。
 
 ![Swing 讓 Fig 左右移動，Turn 讓身體轉向，Bounce 則上下移動。][preview-demo]
 
@@ -64,9 +72,11 @@ Swing、Turn 和 Bounce 移動 root object，Animator Controller 移動它動到
 
 選取的元件會畫出它們的骨頭、限制、collider 和來源。選取的鏈還會畫出它會碰到的全域 collider，選取的 YASP Grabber 會用一個球畫出 Radius。可以用 YASP Manager 最下面（有 root object 時）或 **Edit > Preferences > YASP** 裡的 **Show in Scene View** 改成：
 
-- **Selected**：只畫選取的。這是預設值。
-- **All**：全部都畫。
-- **None**：都不畫。
+- **Selected** 只畫選取的元件，這是預設值。
+- **All** 全部都畫。在鏈和 collider 之間切換選取時，可以同時看到兩邊的線框。
+- **None** 藏起線框，方便觀察角色的輪廓。使用 **Edit YASP** 時，仍會畫出選取的形狀。
+
+看不到線框時，確認 Scene view 的 Gizmos 已打開，並選 **Selected** 或 **All**。Tool Settings 裡的選項會隨目前的工具改變。
 
 ### Edit YASP
 
@@ -88,9 +98,30 @@ Tool Settings overlay 裡有：
   - **Value**：設定的數值。有曲線時整條鏈都會變。這是預設值。
   - **This bone**：透過曲線改這根骨頭的設定。第一次拖曳會打開曲線，並在每根骨頭放一個 key，所以它上面和下面的骨頭，值不會變。其他分支上，從 root 算起同一層的骨頭共用這個 key，會一起變。想分開改，就讓每個分支各用一條鏈。
 
+#### 調整球形 collider
+
+先確認球在鏈的 **Colliders** 清單裡，按 **Preview**，再選 **Edit YASP**（Shift+E）。在 Tool Settings 關掉 **Chains**，把關節的把手藏起來，保留 **Colliders**。
+
+點球心的綠點。**Sync Selection** 開著時，Inspector 會切換到這顆球。拖曳球邊緣的綠色方塊，看看球的 **Radius** 怎麼變，球變大時又是從哪裡開始把 Fig 的尾巴頂起來。
+
+![在 Edit YASP 關掉 Chains，隱藏關節把手。預覽中把球邊緣的方塊往外拖再拉回來，尾巴就跟著抬起、落下。][editor-collider]
+
+[editor-collider]: ../../../../Images/editor-collider.webp
+
+#### 只調一個關節
+
+尾巴中間比較粗，可以只把那一節的碰撞半徑加大。選取 Tail，切到 **Edit YASP**（Shift+E），在 Tool Settings 打開 **Chains**。點尾巴中間的一個關節，拖曳旁邊的藍色方塊。
+
+- **Drag changes** 選 **Value** 時，整條鏈的藍色線框都會變粗。
+- 改選 **This bone**，再拖一次同一個把手。這次只有 Fig 尾巴上那個關節的藍圈變大，Inspector 裡的 **Radius** 曲線也在對應的位置隆起。
+
+![第一次拖曳時，整條尾巴的藍圈都變大。切到 This bone 再拖，只有選取的關節變粗，半徑曲線出現一個波峰。][editor-this-bone]
+
+[editor-this-bone]: ../../../../Images/editor-this-bone.webp
+
 ### Grab YASP Chain
 
-**Grab YASP Chain**（Scene view 工具裡紫色的鏈和箭頭，或在 Scene view 裡按 Shift+G）可以在預覽中或 Play Mode 裡，拉打開 **Can Be Grabbed** 的鏈的骨頭。拖曳時按右鍵，放開並留下姿勢。什麼都不會存下來。見[抓取和擺姿勢](grabbing.md)。
+在 Scene view 工具列選紫色的鏈和箭頭，或按 Shift+G。只要鏈開了 **Can Be Grabbed**，就能在預覽中或 Play Mode 裡拖曳骨頭。拖曳時按右鍵會放手並留下姿勢，這個姿勢不會存檔。也可以[不改鏈的設定，直接在預覽裡試拉](grabbing.md#在-scene-view-裡)。
 
 Tool Settings overlay 裡的 **Auto Preview** 一開始是打開的：選這個工具時會開始選取角色的預覽，換成別的工具時再停掉這個預覽。已經在跑的預覽照原樣使用，換工具後也繼續跑。工具還沒開始過預覽時，選取一個角色就會開始。Play Mode 結束後，如果還選著這個工具，會再開始預覽。
 

@@ -10,7 +10,7 @@ In Edit Mode, move the collider to see where it touches the chain. YASP draws th
 
 [editor-preview]: ../../../Images/editor-preview.webp
 
-YASP Manager has it too, with more: see [In YASP Manager](#in-yasp-manager).
+You can also [repeat a motion in YASP Manager](#in-yasp-manager), [resize the sphere](#fit-a-collider-to-the-character), [adjust one joint](#adjust-one-joint) or [pull the tail and let go](grabbing.md#in-the-scene-view).
 
 The preview stops and puts the bones back when you
 
@@ -37,7 +37,15 @@ While it runs:
 
 ### In YASP Manager
 
-The foot of the window **Tools > YASP > YASP Manager**, below every tab, has the preview of the root object of the window. Without a root object it is hidden:
+Select the character and open **Tools > YASP > YASP Manager**. The preview controls appear below every tab when **Root Object** is set.
+
+To compare two settings, keep the motion the same. Select Tail in **Chains**, set **Test Motion** to **Swing** and click **Preview**. Under **Motion**, with **Mode** set to **Simple**, lower **Sway** from 0.8 to 0.17. Watch the white tip of Fig’s tail each time the body changes direction.
+
+![As Fig moves from side to side, lowering Sway reduces the swing of the tail. Stopping the preview restores the pose and leaves Sway at 0.17.][editor-tuning]
+
+[editor-tuning]: ../../../Images/editor-tuning.webp
+
+Click **Preview** again. Fig returns to the starting pose and **Sway** stays at 0.17. To compare from the same pose while the preview runs, click **Restart** after each change. Lower **Speed** to watch a quick turn in slow motion.
 
 - **Preview** starts it and stops it. Changes in the tabs go straight into the components, so the preview shows them at once, and they stay.
 - **Grab** chooses **Grab YASP Chain**, or the tool from before when it is chosen already. With **Auto Preview**, the tool starts the preview of the root object of the window rather than of the selected character, and stops it with the next tool. A preview that already runs is used as it is.
@@ -48,7 +56,7 @@ The foot of the window **Tools > YASP > YASP Manager**, below every tab, has the
   - **Turn**: around its up axis, 60° each way.
   - **Bounce**: up and down.
   - **Animator Controller**: plays the controller that you assign next to it, such as a walk or a dance, without root motion. Only the poses of the bones that its clips animate reach the character. Blend shapes, objects that switch on and off and everything else that it animates stay as they are. State Machine Behaviours and Animation Events don't run.
-- **Show in Scene View**: see [Scene view](#scene-view).
+- Set **Show in Scene View** to **None** to see the silhouette without the blue outlines, as in the recording. See [Scene view](#scene-view).
 
 ![Swing moves Fig sideways, Turn rotates the body and Bounce moves it up and down.][preview-demo]
 
@@ -64,9 +72,11 @@ Swing, Turn and Bounce move the root object, and Animator Controller the bones t
 
 Selected components draw their bones, limits, colliders and sources. A selected chain also draws the global colliders that it collides with, and a selected YASP Grabber draws its Radius as a ball. **Show in Scene View**, in the foot of YASP Manager, while it has a root object, or in **Edit > Preferences > YASP**, changes that:
 
-- **Selected**: only what is selected. This is the default.
-- **All**: everything.
-- **None**: nothing.
+- **Selected** shows the current selection. This is the default.
+- **All** shows everything, keeping both the chain and the collider visible as you switch between them.
+- **None** hides the outlines so you can judge the silhouette. **Edit YASP** still draws the selected shape while you work on it.
+
+If the outlines are missing, turn on Gizmos in the Scene view and choose **Selected** or **All**. Tool Settings changes with the active tool.
 
 ### Edit YASP
 
@@ -88,9 +98,30 @@ In the Tool Settings overlay:
   - **Value**: the value of the setting. With a curve, the whole chain changes. This is the default.
   - **This bone**: the setting at this bone, through its curve. The first drag switches the curve on, with a key at every bone, so that the bones above and below it keep their value. Bones on other branches that are just as many bones away from the root share this key, and change too. To change them on their own, give each branch a chain of its own.
 
+#### Fit a collider to the character
+
+Start **Preview** on a chain that has the sphere in its **Colliders** list. Choose **Edit YASP** (Shift+E). In Tool Settings, turn off **Chains** to hide the joints’ handles and leave **Colliders** on.
+
+Click the green dot at the center of the sphere. With **Sync Selection** on, the Inspector switches to the sphere. Drag the green square at its edge. Watch the sphere’s **Radius** change and Fig’s tail lift as the sphere grows.
+
+![In Edit YASP, turning off Chains clears the joint handles. Dragging the sphere’s edge out and back lifts and lowers the tail during preview.][editor-collider]
+
+[editor-collider]: ../../../Images/editor-collider.webp
+
+#### Adjust one joint
+
+To fit the thicker part of the tail, select Tail, choose **Edit YASP** (Shift+E) and turn **Chains** on in Tool Settings. Click a joint in the middle of the tail and drag the blue square beside it.
+
+- With **Drag changes** set to **Value**, the blue outline widens along the whole chain.
+- Switch to **This bone** and drag the same handle again. Only that joint widens on Fig’s tail. The Inspector shows a peak in the **Radius** curve.
+
+![The first drag widens every blue circle. After switching to This bone, the second drag widens one circle and creates a peak in the radius curve.][editor-this-bone]
+
+[editor-this-bone]: ../../../Images/editor-this-bone.webp
+
 ### Grab YASP Chain
 
-**Grab YASP Chain**, a purple chain with an arrow in the tools of the Scene view, or Shift+G there, pulls bones of chains with **Can Be Grabbed**, during the preview or in Play Mode. Click the right button while dragging to let go with a pose. Nothing of it is saved. See [Grabbing and posing](grabbing.md).
+Choose the purple chain with an arrow in the Scene view toolbar or press Shift+G. Drag a bone of a chain with **Can Be Grabbed** during preview or in Play Mode. Right-click while dragging to leave a pose. The pose isn’t saved. You can also [try a chain in the preview without changing its settings](grabbing.md#in-the-scene-view).
 
 With **Auto Preview** in the Tool Settings overlay, which is on at first, choosing the tool starts the preview of the selected character. Choosing another tool stops that preview again. A preview that already runs is used as it is, and goes on afterwards. Until it has started a preview, selecting a character starts one. After Play Mode, it starts again if the tool is still chosen.
 

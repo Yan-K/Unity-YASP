@@ -4,7 +4,7 @@
 
 ![The sphere passes through the tail on the left and lifts it on the right.][colliders-demo]
 
-Both sides use the same sphere. The **Radius** on the chain is 0 on the left and 0.12 m on the right.
+Both sides use the same sphere. The **Radius** on the chain is 0 on the left and 0.12 m on the right. See how to [find a chain with zero radius](manager.md#problems) or [resize the sphere during preview](preview.md#fit-a-collider-to-the-character).
 
 [colliders-demo]: ../../../Images/colliders.webp
 

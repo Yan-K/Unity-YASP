@@ -4,7 +4,7 @@
 
 ![球在左邊穿過尾巴，在右邊把尾巴頂起來。][colliders-demo]
 
-兩邊用的是同一顆球。改的是鏈上的 **Radius**，左邊是 0，右邊是 0.12 公尺。
+兩邊用的是同一顆球。改的是鏈上的 **Radius**，左邊是 0，右邊是 0.12 公尺。可以在 [YASP Manager 找出半徑為 0 的鏈](manager.md#問題)，也可以[邊預覽邊調整球的大小](preview.md#調整球形-collider)。
 
 [colliders-demo]: ../../../../Images/colliders.webp
 

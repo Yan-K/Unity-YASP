@@ -38,7 +38,7 @@ Branch Mode：
 
 見 [Collider](colliders.md) 和[全域 collider](colliders.md#全域-collider)。
 
-Radius 是 0、而鏈可能碰到球或膠囊時，Inspector 最上面那一列會提示。點一下它，下面的 **Set Radius** 會把 Radius 設成骨頭平均長度的五分之一。
+Radius 是 0、而鏈可能碰到球或膠囊時，Inspector 最上面那一列會提示。點一下它，下面的 **Set Radius** 會把 Radius 設成骨頭平均長度的五分之一。接著可以[在 Scene view 只調一個關節](preview.md#只調一個關節)，或[一次設定好幾條鏈的半徑](manager.md#一次修改好幾個)。
 
 ## Options
 
@@ -74,7 +74,7 @@ YASP 附了四個，在選單的最上面。都用 Simple，限制是圓錐：
 
 ![同一次跳躍，左邊的 Sway 是 0，右邊是 0.52。右邊的尾巴晃得比較久。][sway-demo]
 
-留意落地後的尾巴尖端。左右兩邊只有尾巴的 **Sway** 不同。
+留意落地後的尾巴尖端。左右兩邊只有尾巴的 **Sway** 不同。在 YASP Manager 裡可以[重複同一個動作，邊看邊調 Sway](preview.md#在-yasp-manager-裡)。
 
 [sway-demo]: ../../../../Images/sway.webp
 

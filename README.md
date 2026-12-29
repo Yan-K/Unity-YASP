@@ -1,6 +1,6 @@
 # YASP
 
-**Yet Another Spring Physics**
+**Yet Another Spring Physics** · by [Yan-K Media Works](https://Yan-K.tv/)
 
 [繁體中文](README.zh-TW.md) | [日本語](README.ja.md)
 
@@ -12,14 +12,14 @@ Bone physics and constraints for Unity. Hair, skirts and tails swing, and object
 
 - Chains of bones with springs, gravity, angle limits and stretch
 - Sphere, capsule and plane colliders, also global ones that the chains of every character collide with
-- The Body tab of YASP Manager, which places colliders on the body of a character
+- [Edit several chains at once](Packages/com.yank.yasp/Documentation~/manager.md#changing-several-at-once) in YASP Manager and place colliders with its Body tab
 - Position, Rotation, Scale, Parent, Aim and Look At constraints
 - Grabbing and posing bones with hands, the mouse or scripts, also those of other characters, and in the Scene view
 - Wind, which blows on every chain
 - Chains that settle before they are shown, pause while nobody sees them, and ride in cars without swinging
 - Values for the Animator: how far a chain is turned, stretched and squashed, and whether it is grabbed or posed
 - Grabs and poses that scripts can share in multiplayer games
-- A preview without Play Mode
+- [Tune physics in Edit Mode](Packages/com.yank.yasp/Documentation~/index.md#tuning-in-edit-mode) with a live preview and Scene view handles
 
 ## Requirements
 
@@ -62,7 +62,7 @@ You need a character with a tail made of bones, each one the child of the one be
 
 ![The Scene view shows Fig swaying beside YASP Manager with the Tail chain selected.][editor-manager]
 
-To try a side-to-side motion without dragging, set **Test Motion** to **Swing** in [YASP Manager](Packages/com.yank.yasp/Documentation~/manager.md).
+In [YASP Manager](Packages/com.yank.yasp/Documentation~/manager.md), set **Test Motion** to **Swing** and click **Preview**. [Adjust Sway as Fig moves](Packages/com.yank.yasp/Documentation~/preview.md#in-yasp-manager) and watch the tip of the tail at each turn.
 
 [editor-manager]: Images/editor-manager.webp
 
@@ -90,6 +90,14 @@ There is also a sample with all of this: select YASP in the Package Manager and 
 
 ## Documentation
 
-The [documentation](Packages/com.yank.yasp/Documentation~/index.md) covers settings, grabbing, wind, update order, teleports, known limits and scripting. The [performance comparison](Packages/com.yank.yasp/Documentation~/performance.md) shows frame times for bone physics and Parent constraints.
+The [documentation](Packages/com.yank.yasp/Documentation~/index.md) covers settings, grabbing, wind, update order, teleports, known limits and scripting.
+
+## Support YASP
+
+YASP is open source under the MIT License and free to use, even in commercial projects. Bug reports and pull requests are always welcome.
+
+If you enjoy using YASP, a star on GitHub or a mention of **YASP by Yan-K Media Works** in your project's credits would mean a lot to me.
+
+You can also support my work on [BOOTH](https://yan-k.booth.pm/).
 
 [MIT](LICENSE) © [Yan-K](https://Yan-K.tv/)

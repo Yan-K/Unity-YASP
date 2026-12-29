@@ -1,6 +1,6 @@
 # YASP
 
-**Yet Another Spring Physics**
+**Yet Another Spring Physics** · by [Yan-K Media Works](https://Yan-K.tv/)
 
 [English](README.md) | [日本語](README.ja.md)
 
@@ -12,14 +12,14 @@ Unity 的骨骼物理和 constraint。讓頭髮、裙子和尾巴晃動，讓物
 
 - 骨頭組成的鏈，有彈簧、重力、角度限制和伸縮
 - 球、膠囊和平面的 collider，也有全域的，每個角色的鏈都會碰到
-- YASP Manager 的 Body 分頁，幫角色的身體放上 collider
+- 在 YASP Manager [一次調整多條鏈](Packages/com.yank.yasp/Documentation~/zh-TW/manager.md#一次修改好幾個)，也能用 Body 分頁幫角色的身體放上 collider
 - Position、Rotation、Scale、Parent、Aim 和 Look At constraint
 - 用手、滑鼠或腳本抓住骨頭、擺姿勢，別的角色的也可以，在 Scene view 裡也可以
 - 吹在每一條鏈上的風
 - 鏈可以在顯示之前先跑幾秒、沒人看到時暫停、坐車時不會亂晃
 - 給 Animator 的數值：鏈轉了多少、拉長多少、壓短多少，以及有沒有被抓住、擺了姿勢
 - 腳本可以在多人遊戲裡分享抓取和姿勢
-- 不用進 Play Mode 的預覽
+- [在 Edit Mode 調物理](Packages/com.yank.yasp/Documentation~/zh-TW/index.md#在-edit-mode-調物理)，邊預覽邊用 Scene view 的把手調整
 
 ## 需求
 
@@ -62,7 +62,7 @@ https://github.com/Yan-K/Unity-YASP.git?path=/Packages/com.yank.yasp
 
 ![左側 Scene view 裡的 Fig 左右移動，右側 YASP Manager 選取了 Tail 這條鏈。][editor-manager]
 
-想讓角色自動左右移動，可以在 [YASP Manager](Packages/com.yank.yasp/Documentation~/zh-TW/manager.md) 把 **Test Motion** 設成 **Swing**。
+在 [YASP Manager](Packages/com.yank.yasp/Documentation~/zh-TW/manager.md) 把 **Test Motion** 設成 **Swing**，按 **Preview**。試著[邊預覽邊調低 Sway](Packages/com.yank.yasp/Documentation~/zh-TW/preview.md#在-yasp-manager-裡)，看看 Fig 每次換方向時，尾巴尖端怎麼晃。
 
 [editor-manager]: Images/editor-manager.webp
 
@@ -90,6 +90,14 @@ https://github.com/Yan-K/Unity-YASP.git?path=/Packages/com.yank.yasp
 
 ## 文件
 
-[文件](Packages/com.yank.yasp/Documentation~/zh-TW/index.md)說明所有設定、抓取、風、一幀之內的順序、瞬移、已知的限制和腳本。骨骼物理和 Parent constraint 的每幀耗時見[效能比較](Packages/com.yank.yasp/Documentation~/zh-TW/performance.md)。
+[文件](Packages/com.yank.yasp/Documentation~/zh-TW/index.md)說明所有設定、抓取、風、一幀之內的順序、瞬移、已知的限制和腳本。
+
+## 支持 YASP
+
+YASP 是採用 MIT 授權的開源套件，商業專案也能免費使用。歡迎回報問題或提交 Pull Request。
+
+如果你喜歡 YASP，歡迎在 GitHub 上給我一顆星，或在作品的致謝名單中寫上 **YASP by Yan-K Media Works**。這對我來說意義很大。
+
+你也可以透過 [BOOTH](https://yan-k.booth.pm/) 贊助我的創作。
 
 [MIT](LICENSE) © [Yan-K](https://Yan-K.tv/)

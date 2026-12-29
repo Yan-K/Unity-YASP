@@ -8,7 +8,9 @@ On the left, `Release` lets the tail swing back. On the right, `ReleaseAndPose` 
 
 [grabbing-demo]: ../../../Images/grabbing.webp
 
-Nothing can be grabbed from the start. Switch on **Can Be Grabbed** of each chain that may be held, and **Can Be Posed** where it may keep a shape. They are in the **Options** of the chain, see [Chains](chains.md#options). Then any hand can hold it, also one of another character.
+Want to try it in Edit Mode? [Pull a chain in the Scene view](#in-the-scene-view) without changing its settings.
+
+For Play Mode, turn on **Can Be Grabbed** for each chain that may be held and **Can Be Posed** where it may keep a shape. Both are off by default under [Options](chains.md#options). Any hand can then hold the chain, including one on another character.
 
 ## How the bones follow
 
@@ -59,7 +61,17 @@ Put it on a camera. In Play Mode, drag a bone with the left mouse button. It mov
 
 ## In the Scene view
 
-The Scene view tool **Grab YASP Chain**, or Shift+G, pulls bones with the mouse during the preview or in Play Mode. See [Preview and Scene view](preview.md#grab-yasp-chain).
+In Edit Mode, you can check how a tail springs back even with **Can Be Grabbed** off.
+
+1. Select the character and choose **Grab YASP Chain** in the Scene view toolbar (Shift+G). The preview starts automatically by default. If **Auto Preview** is off, click **Preview** in the chain’s Inspector.
+2. Turn on **All Chains** in Tool Settings. Drag near the white tip of Fig’s tail and let go. Watch the tail swing back.
+3. Choose another tool to stop the preview that **Auto Preview** started. If you started the preview yourself, it keeps running.
+
+![All Chains lets you pull Fig’s tail up and down. The tail swings back on release. Can Be Grabbed stays off in the Inspector.][editor-grab]
+
+[editor-grab]: ../../../Images/editor-grab.webp
+
+**All Chains** only affects the preview. In Play Mode the chain needs **Can Be Grabbed**. See [Preview and Scene view](preview.md#grab-yasp-chain).
 
 In the preview, chains don't send events, and `IsGrabbed` stays false.
 

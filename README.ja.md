@@ -1,6 +1,6 @@
 # YASP
 
-**Yet Another Spring Physics**
+**Yet Another Spring Physics** · by [Yan-K Media Works](https://Yan-K.tv/)
 
 [English](README.md) | [繁體中文](README.zh-TW.md)
 
@@ -12,14 +12,14 @@ Unity 用のボーン物理とコンストレイントです。髪、スカー�
 
 - ばね、重力、角度の制限、伸び縮みのあるボーンのチェーン
 - 球、カプセル、平面のコライダー。すべてのキャラクターのチェーンがぶつかるグローバルコライダーもあります
-- キャラクターの体にコライダーを配置する、YASP Manager の Body タブ
+- YASP Manager での[複数のチェーンの一括編集](Packages/com.yank.yasp/Documentation~/ja/manager.md#まとめて変更する)と、Body タブでのコライダーの配置
 - Position、Rotation、Scale、Parent、Aim、Look At コンストレイント
 - 手、マウス、スクリプトでボーンをつかんでポーズを付ける機能。ほかのキャラクターのボーンにも、Scene ビューでも使えます
 - すべてのチェーンに吹く風
 - 表示する前に落ち着かせる、誰も見ていない間は止める、車に乗っても揺れないようにする、といったチェーンの動作
 - Animator 用の値：チェーンの回転、伸び、縮みの量と、つかまれているか、ポーズが付いているか
 - つかんだ状態とポーズを、マルチプレイヤーゲームでスクリプトから共有できます
-- Play Mode に入らずに使えるプレビュー
+- プレビューと Scene ビューのハンドルを使った [Edit Mode での揺れの調整](Packages/com.yank.yasp/Documentation~/ja/index.md#edit-mode-で揺れを調整する)
 
 ## 必要なもの
 
@@ -62,7 +62,7 @@ https://github.com/Yan-K/Unity-YASP.git?path=/Packages/com.yank.yasp
 
 ![左の Scene ビューで Fig が左右に動き、右の YASP Manager では Tail のチェーンが選択されています。][editor-manager]
 
-キャラクターを自動で左右に動かすには、[YASP Manager](Packages/com.yank.yasp/Documentation~/ja/manager.md) の **Test Motion** を **Swing** に設定します。
+[YASP Manager](Packages/com.yank.yasp/Documentation~/ja/manager.md) の **Test Motion** を **Swing** に設定し、**Preview** をクリックします。[プレビュー中に Sway を下げて](Packages/com.yank.yasp/Documentation~/ja/preview.md#yasp-manager-で)、Fig が折り返すたびにしっぽの先がどう揺れるか見てみましょう。
 
 [editor-manager]: Images/editor-manager.webp
 
@@ -90,6 +90,14 @@ https://github.com/Yan-K/Unity-YASP.git?path=/Packages/com.yank.yasp
 
 ## ドキュメント
 
-[ドキュメント](Packages/com.yank.yasp/Documentation~/ja/index.md)では、各設定、つかむ操作、風、フレーム内の実行順序、テレポート、既知の制限、スクリプトを解説しています。ボーン物理と Parent コンストレイントのフレーム時間は[パフォーマンス比較](Packages/com.yank.yasp/Documentation~/ja/performance.md)をご覧ください。
+[ドキュメント](Packages/com.yank.yasp/Documentation~/ja/index.md)では、各設定、つかむ操作、風、フレーム内の実行順序、テレポート、既知の制限、スクリプトを解説しています。
+
+## YASP の開発を応援する
+
+YASP は MIT ライセンスで公開しているオープンソースソフトウェアです。商用でも無料で使えます。不具合の報告やプルリクエストも歓迎しています。
+
+YASP を気に入っていただけたら、ぜひ GitHub でスターを付けてください。作品のクレジットに「**YASP by Yan-K Media Works**」と書いていただけると励みになります。
+
+[BOOTH のショップ](https://yan-k.booth.pm/) からもご支援いただけます。
 
 [MIT](LICENSE) © [Yan-K](https://Yan-K.tv/)

@@ -8,7 +8,9 @@
 
 [grabbing-demo]: ../../../../Images/grabbing.webp
 
-最初は何もつかめません。つかめるようにしたいチェーンごとに **Can Be Grabbed** をオンにし、形を残せるようにしたいチェーンでは **Can Be Posed** もオンにします。どちらもチェーンの **Options** にあります。[チェーン](chains.md#options)を見てください。オンにすると、ほかのキャラクターの手も含めて、どの手でもつかめます。
+Edit Mode で動きを試すだけなら、設定を変えずに [Scene ビューでチェーンを引っ張れます](#scene-ビューで)。
+
+Play Mode でつかむには、チェーンの [Options](chains.md#options) で **Can Be Grabbed** をオンにします。形を残すには **Can Be Posed** もオンにします。どちらも初期値はオフです。つかめるようにすると、ほかのキャラクターの手でもつかめます。
 
 ## ボーンの付いてきかた
 
@@ -59,7 +61,17 @@ Can Be Posed がオフのときは、ポーズを残して離しても、普通�
 
 ## Scene ビューで
 
-Scene ビューのツール **Grab YASP Chain**（または Shift+G）を使うと、プレビュー中や Play Mode で、マウスでボーンを引っ張れます。[プレビューと Scene ビュー](preview.md#grab-yasp-chain)を見てください。
+Edit Mode でしっぽを離したときの戻り方を試すには、チェーンの **Can Be Grabbed** をオフにしたままでもかまいません。
+
+1. キャラクターを選択し、Scene ビューのツールバーで **Grab YASP Chain**（Shift+G）を選びます。通常は自動でプレビューが始まります。**Auto Preview** がオフの場合は、チェーンの Inspector で **Preview** をクリックします。
+2. Tool Settings で **All Chains** をオンにします。Fig のしっぽの白い先端付近を上下にドラッグし、離した後の揺れ方を見てください。
+3. 別のツールに切り替えると、**Auto Preview** で始まったプレビューは止まります。先に自分で **Preview** をクリックしていた場合は、そのまま続きます。
+
+![All Chains をオンにし、Fig のしっぽを上下に引っ張って離すと、しっぽが揺れながら戻ります。Inspector の Can Be Grabbed はオフのままです。][editor-grab]
+
+[editor-grab]: ../../../../Images/editor-grab.webp
+
+**All Chains** が有効なのはプレビュー中だけです。Play Mode でつかむには、チェーンの **Can Be Grabbed** をオンにします。[プレビューと Scene ビュー](preview.md#grab-yasp-chain)を見てください。
 
 プレビュー中、チェーンはイベントを送らず、`IsGrabbed` は false のままです。
 
