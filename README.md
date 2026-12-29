@@ -100,4 +100,4 @@ If you enjoy using YASP, a star on GitHub or a mention of **YASP by Yan-K Media 
 
 You can also support my work on [BOOTH](https://yan-k.booth.pm/).
 
-[MIT](LICENSE) © [Yan-K](https://Yan-K.tv/)
+[MIT](LICENSE) © [Yan-K Media Works](https://Yan-K.tv/)

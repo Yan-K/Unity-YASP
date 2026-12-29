@@ -100,4 +100,4 @@ YASP を気に入っていただけたら、ぜひ GitHub でスターを付け�
 
 [BOOTH のショップ](https://yan-k.booth.pm/) からもご支援いただけます。
 
-[MIT](LICENSE) © [Yan-K](https://Yan-K.tv/)
+[MIT](LICENSE) © [Yan-K Media Works](https://Yan-K.tv/)

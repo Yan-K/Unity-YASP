@@ -100,4 +100,4 @@ YASP 是採用 MIT 授權的開源套件，商業專案也能免費使用。歡�
 
 你也可以透過 [BOOTH](https://yan-k.booth.pm/) 贊助我的創作。
 
-[MIT](LICENSE) © [Yan-K](https://Yan-K.tv/)
+[MIT](LICENSE) © [Yan-K Media Works](https://Yan-K.tv/)
