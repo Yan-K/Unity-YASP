@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEditor.EditorTools;
-using UnityEditor.Overlays;
 using UnityEditor.ShortcutManagement;
 using UnityEngine;
 
@@ -13,7 +12,7 @@ namespace YanK.Yasp.Editor
     // dots, and the one that is clicked shows its handles. A click that reaches nothing is taken, so that the selection stays, except
     // while there is nothing to edit.
     [NoAutoStaticsCleanup]
-    internal sealed partial class EditTool : YaspTool, ICreateToolbar
+    internal sealed partial class EditTool : YaspTool
     {
         private static readonly EditPicks s_Picks = new EditPicks();
         private static readonly List<GameObject> s_Selected = new List<GameObject>();
@@ -34,9 +33,6 @@ namespace YanK.Yasp.Editor
         };
 
         public override GUIContent toolbarIcon => YaspIcons.Content(YaspIcons.Edit, UiText.EditYasp);
-
-        // In the Tool Settings overlay.
-        public IEnumerable<string> toolbarElements => ToolSettings.EditElements;
 
         // What it works on now. For tests.
         internal static EditPicks Picks => s_Picks;

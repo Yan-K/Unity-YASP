@@ -1,31 +1,70 @@
 using System;
+using System.Collections.Generic;
 using UnityEditor;
+using UnityEditor.Overlays;
 using UnityEditor.Toolbars;
 using UnityEngine.UIElements;
 
 namespace YanK.Yasp.Editor
 {
-    // What the tools of YASP put in the Tool Settings overlay of the Scene view.
-    internal static class ToolSettings
+    // What the tools of YASP put in the Tool Settings overlay of the Scene view. Unity asks the Editor of the chosen tool for it, never
+    // the tool itself. Without an Editor of their own, tools get Pivot and Global.
+    [CustomEditor(typeof(EditTool))]
+    internal sealed class EditToolSettings : UnityEditor.Editor, ICreateToolbar
     {
-        public static string[] EditElements => new[]
-        {
-            ShowChainsToggle.Id, ShowCollidersToggle.Id, ShowConstraintsToggle.Id, SyncSelectionToggle.Id, DragTargetStrip.Id
-        };
+        // Global | Local of Unity, which the handles for positions follow.
+        private const string kHandleRotation = "Tool Settings/Pivot Rotation";
 
-        public static string[] GrabElements => new[] { AutoPreviewToggle.Id, AllChainsToggle.Id };
+        public IEnumerable<string> toolbarElements => new[]
+        {
+            kHandleRotation, ShowChainsToggle.Id, ShowCollidersToggle.Id, ShowConstraintsToggle.Id, SyncSelectionToggle.Id, DragTargetStrip.Id
+        };
+    }
+
+    [CustomEditor(typeof(GrabTool))]
+    internal sealed class GrabToolSettings : UnityEditor.Editor, ICreateToolbar
+    {
+        public IEnumerable<string> toolbarElements => new[] { AutoPreviewToggle.Id, AllChainsToggle.Id };
+    }
+
+    // Has its text in every layout. In a vertical overlay Unity only leaves the icon of a toggle, and these have none. Newer versions
+    // also make both the toggle and the overlay as narrow as an icon. So the toggle is as wide as its text, and while one of these is in
+    // an overlay, that is as wide as what it shows.
+    internal class TextToggle : EditorToolbarToggle
+    {
+        private VisualElement _overlay;
+
+        public TextToggle(string label, string tip)
+        {
+            text = label;
+            tooltip = tip;
+            style.width = StyleKeyword.Auto;
+            this.Query<TextElement>().ForEach(element =>
+            {
+                element.style.display = DisplayStyle.Flex;
+                element.style.whiteSpace = WhiteSpace.NoWrap;
+            });
+            RegisterCallback<AttachToPanelEvent>(_ =>
+            {
+                for (_overlay = parent; _overlay != null && !_overlay.ClassListContains(Overlay.ussClassName);) _overlay = _overlay.parent;
+                if (_overlay != null) _overlay.style.width = StyleKeyword.Auto;
+            });
+            RegisterCallback<DetachFromPanelEvent>(_ =>
+            {
+                if (_overlay != null) _overlay.style.width = StyleKeyword.Null;
+                _overlay = null;
+            });
+        }
     }
 
     // Shows what an option is, also when something else has changed it.
-    internal abstract class OptionToggle : EditorToolbarToggle
+    internal abstract class OptionToggle : TextToggle
     {
         private readonly Func<bool> _read;
 
-        protected OptionToggle(string label, string tip, Func<bool> read, Action<bool> write)
+        protected OptionToggle(string label, string tip, Func<bool> read, Action<bool> write) : base(label, tip)
         {
             _read = read;
-            text = label;
-            tooltip = tip;
             this.RegisterValueChangedCallback(change => write(change.newValue));
             RegisterCallback<AttachToPanelEvent>(_ =>
             {
@@ -121,6 +160,8 @@ namespace YanK.Yasp.Editor
 
         public DragTargetStrip()
         {
+            // As wide as what is in it, also in a vertical overlay. See TextToggle.
+            style.width = StyleKeyword.Auto;
             style.flexDirection = FlexDirection.Row;
             style.alignItems = Align.Center;
             Add(new Label(UiText.DragChanges) { style = { unityTextAlign = UnityEngine.TextAnchor.MiddleLeft, marginLeft = 4f, marginRight = 4f } });
@@ -141,7 +182,7 @@ namespace YanK.Yasp.Editor
 
         private EditorToolbarToggle Choice(DragTarget target, string label, string tip)
         {
-            var toggle = new EditorToolbarToggle { text = label, tooltip = tip };
+            var toggle = new TextToggle(label, tip);
             toggle.RegisterValueChangedCallback(_ =>
             {
                 ToolOptions.DragTarget = target;

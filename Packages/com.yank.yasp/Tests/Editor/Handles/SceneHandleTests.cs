@@ -219,18 +219,21 @@ namespace YanK.Yasp.Editor.Tests.SceneHandles
             Assert.AreEqual(ShortcutModifiers.Shift, keys[0].modifiers);
         }
 
-        // Every element that the tools put in the Tool Settings overlay exists, and can be made.
+        // Every element that the tools put in the Tool Settings overlay exists, and can be made. Unity takes them from the Editor of the
+        // tool. SceneLookTests.ToolSettingsAreShown looks at the overlay itself.
         [Test]
         public void ToolSettingsCanBeShown([ValueSource(nameof(Tools))] Type type)
         {
-            var tool = (ICreateToolbar)Track(ScriptableObject.CreateInstance(type));
-            Dictionary<string, Type> elements = TypeCache.GetTypesWithAttribute<EditorToolbarElementAttribute>()
-                .Where(element => element.Assembly == type.Assembly).ToDictionary(element => element.GetCustomAttribute<EditorToolbarElementAttribute>().id);
-            CollectionAssert.IsNotEmpty(tool.toolbarElements);
-            foreach (string id in tool.toolbarElements)
+            UnityEditor.Editor editor = Track(UnityEditor.Editor.CreateEditor(Track(ScriptableObject.CreateInstance(type))));
+            Assert.AreEqual(type.Assembly, editor.GetType().Assembly, "Unity shows its own settings for this tool.");
+            ILookup<string, Type> elements = TypeCache.GetTypesWithAttribute<EditorToolbarElementAttribute>()
+                .ToLookup(element => element.GetCustomAttribute<EditorToolbarElementAttribute>().id);
+            string[] ids = ((ICreateToolbar)editor).toolbarElements.ToArray();
+            CollectionAssert.IsNotEmpty(ids);
+            foreach (string id in ids)
             {
-                Assert.IsTrue(elements.TryGetValue(id, out Type element), id);
-                Assert.IsNotNull(Activator.CreateInstance(element));
+                Assert.AreEqual(1, elements[id].Count(), id);
+                Assert.IsNotNull(Activator.CreateInstance(elements[id].Single(), true));
             }
         }
 

@@ -13,7 +13,7 @@ namespace YanK.Yasp.Editor
     // preview of the selected character, and choosing another tool stops that one again. While it is chosen, selecting something else
     // doesn't stop the preview. While something can be pulled, a click that doesn't reach a bone changes nothing. Nothing of it is saved.
     [NoAutoStaticsCleanup]
-    internal sealed partial class GrabTool : EditorTool, ICreateToolbar
+    internal sealed partial class GrabTool : EditorTool
     {
         // HandleUtility only takes controls that are a few pixels away, so the distance is made smaller to keep the reach of ScreenDrag.
         private const float kPixelScale = 0.5f;
@@ -44,9 +44,6 @@ namespace YanK.Yasp.Editor
         internal static Rect NotePlace { get; private set; }
 
         public override GUIContent toolbarIcon => YaspIcons.Content(YaspIcons.Grab, UiText.GrabChain);
-
-        // In the Tool Settings overlay.
-        public IEnumerable<string> toolbarElements => ToolSettings.GrabElements;
 
         [Shortcut(UiText.Package + "/" + UiText.GrabChain, typeof(SceneView), KeyCode.G, ShortcutModifiers.Shift)]
         private static void SwitchFromShortcut() => SceneTools.Switch<GrabTool>();

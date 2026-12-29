@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.EditorTools;
@@ -40,6 +41,7 @@ namespace YanK.Yasp.Editor.Tests.SceneHandles
         private bool _autoPreview, _grabAll;
         private int _repaints;
         private Vector2 _mouseOffset;
+        private Action _putOverlayBack;
 
         [SetUp]
         public void Remember()
@@ -68,6 +70,8 @@ namespace YanK.Yasp.Editor.Tests.SceneHandles
             ToolOptions.AutoPreview = _autoPreview;
             ToolOptions.GrabAll = _grabAll;
             Tools.pivotRotation = _pivotRotation;
+            _putOverlayBack?.Invoke();
+            _putOverlayBack = null;
             if (_scene != null) _scene.Close();
         }
 
@@ -219,6 +223,62 @@ namespace YanK.Yasp.Editor.Tests.SceneHandles
                 yield return Repaint();
                 SavePicture($"Tool icons {name}{(EditorGUIUtility.isProSkin ? "" : " light")}.png");
             }
+        }
+
+        // The options of both tools with their text, also in a vertical overlay, where Unity hides the text of toggles.
+        [UnityTest]
+        public IEnumerator ToolSettingsAreShown([Values(typeof(EditTool), typeof(GrabTool))] Type tool,
+            [Values(Layout.Panel, Layout.HorizontalToolbar, Layout.VerticalToolbar)] Layout layout)
+        {
+            if (Application.isBatchMode) Assert.Ignore("Needs a screen.");
+            OpenScene(0.3f);
+            Assert.IsTrue(_scene.TryGetOverlay("Tool Settings", out Overlay settings), "The Scene view has no Tool Settings overlay.");
+            Float(settings, layout);
+            yield return Select(new Component[] { Chain(Vector3.zero, 3, 0.4f, LimitMode.None) }, tool);
+            for (int i = 0; i < 10; i++) yield return null;
+            yield return Repaint();
+            SavePicture($"Tool settings {(tool == typeof(EditTool) ? "edit" : "grab")} {layout}.png");
+            string[] wanted = tool == typeof(EditTool)
+                ? new[] { UiText.Chains, UiText.Colliders, UiText.Constraints, UiText.SyncSelection, UiText.DragChanges, UiText.DragValue, UiText.DragThisBone }
+                : new[] { UiText.AutoPreview, UiText.AllChains };
+            VisualElement window = _scene.rootVisualElement.panel.visualTree;
+            Rect toolbar = window.Q<TextToggle>().parent.worldBound;
+            foreach (string text in wanted)
+            {
+                TextElement element = window.Query<TextElement>().Where(e => e.text == text && IsShown(e)).First();
+                Assert.IsNotNull(element, text);
+                // On one line, and not cut off.
+                Vector2 size = element.MeasureTextSize(text, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined);
+                Rect place = element.LocalToWorld(element.contentRect);
+                Assert.GreaterOrEqual(place.width, size.x - 1f, text);
+                Assert.Less(place.height, size.y * 1.9f, text);
+                Assert.IsTrue(place.xMin >= toolbar.xMin - 1f && place.xMax <= toolbar.xMax + 1f, $"{text} at {place} isn't inside {toolbar}.");
+            }
+        }
+
+        // Until the end of the test. Scene views that are opened later have their overlays where they were in this one.
+        private void Float(Overlay overlay, Layout layout)
+        {
+            // Only Unity itself can set the layout and dock an overlay.
+            const BindingFlags all = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+            MethodInfo setLayout = typeof(Overlay).GetProperty("layout").GetSetMethod(true);
+            bool floating = overlay.floating, displayed = overlay.displayed, collapsed = overlay.collapsed;
+            Layout before = overlay.layout;
+            Vector2 place = overlay.floatingPosition;
+            Assert.IsTrue(_scene.TryGetOverlay("unity-grid-and-snap-toolbar", out Overlay next), "The Scene view has no Grid and Snap overlay.");
+            _putOverlayBack = () =>
+            {
+                overlay.floatingPosition = place;
+                setLayout.Invoke(overlay, new object[] { before });
+                if (!floating) typeof(Overlay).GetMethod("DockBefore", all).Invoke(overlay, new object[] { next });
+                overlay.collapsed = collapsed;
+                overlay.displayed = displayed;
+            };
+            overlay.Undock();
+            overlay.displayed = true;
+            overlay.collapsed = false;
+            overlay.floatingPosition = new Vector2(60f, 60f);
+            setLayout.Invoke(overlay, new object[] { layout });
         }
 
         // GrabTool counts on this: Unity gives the mouse to the closest control only if it is at most about 5 points away.
