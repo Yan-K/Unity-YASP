@@ -2,6 +2,11 @@ name: Release
 
 on:
   workflow_dispatch:
+    inputs:
+      npm:
+        description: Publish to npm
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -48,3 +53,23 @@ jobs:
             "$PACKAGE-$VERSION.unitypackage" \
             "Packages/$PACKAGE/package.json" \
             --target "$GITHUB_SHA" --title "$VERSION" --notes ""
+
+  # npm trusts this workflow, so there is no token to store.
+  npm:
+    needs: release
+    if: inputs.npm
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      - name: Publish to npm
+        run: npm publish "./Packages/$PACKAGE"

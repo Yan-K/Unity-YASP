@@ -68,7 +68,7 @@ YASP comes with four, at the top of the menu. All use Simple and a cone as the l
 | **Skirt** | Chains around the hips, one for each strip of the skirt | Hardly swings back. Turns down when the hips tilt, and keeps its shape when they don't. |
 | **Ears** | Short chains that stand up | Returns quickly, with a few small swings |
 
-They are a start: apply one, change the settings of the chain, and save them with **Save as New Preset…** as a preset of your own. Those of the project are in the menu below the ones of YASP. The files that come with YASP can't be changed if it was installed with Git.
+They are a start: apply one, change the settings of the chain, and save them with **Save as New Preset…** as a preset of your own. Those of the project are in the menu below the ones of YASP. The files that come with YASP can't be changed if it was installed from npm or with Git.
 
 ## Motion
 

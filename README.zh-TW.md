@@ -28,6 +28,14 @@ Unity 的骨骼物理和 constraint。讓頭髮、裙子和尾巴晃動，讓物
 
 ## 安裝
 
+### 從 npm
+
+1. 在 Unity 打開 **Edit > Project Settings > Package Manager**，新增一個 Scoped Registry：
+   - Name: `Yan-K`
+   - URL: `https://registry.npmjs.org`
+   - Scope: `com.yank`
+2. 打開 **Window > Package Manager**（較新的版本：**Window > Package Management > Package Manager**），選 **My Registries**，再安裝 YASP。
+
 ### 從 release
 
 1. 從 [Releases](https://github.com/Yan-K/Unity-YASP/releases) 下載 `com.yank.yasp-<版本>.unitypackage`。

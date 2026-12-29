@@ -28,6 +28,14 @@ Unity 用のボーン物理とコンストレイントです。髪、スカー�
 
 ## インストール
 
+### npm から
+
+1. Unity で **Edit > Project Settings > Package Manager** を開き、Scoped Registry を追加します。
+   - Name: `Yan-K`
+   - URL: `https://registry.npmjs.org`
+   - Scope: `com.yank`
+2. **Window > Package Manager**（新しいバージョンでは **Window > Package Management > Package Manager**）を開き、**My Registries** で YASP をインストールします。
+
 ### リリースから
 
 1. [Releases](https://github.com/Yan-K/Unity-YASP/releases) から `com.yank.yasp-<バージョン>.unitypackage` をダウンロードします。

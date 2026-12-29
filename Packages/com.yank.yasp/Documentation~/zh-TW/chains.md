@@ -68,7 +68,7 @@ YASP 附了四個，在選單的最上面。都用 Simple，限制是圓錐：
 | **Skirt** | 繞著腰的鏈，裙子的每一片一條 | 幾乎不會來回晃。腰傾斜時會往下垂，沒傾斜時維持原本的形狀。 |
 | **Ears** | 立起來的短鏈 | 很快回來，小小晃幾下 |
 
-它們只是起點：套用一個，改鏈的設定，再用 **Save as New Preset…** 存成自己的 preset。專案裡的 preset 在選單裡排在 YASP 附的下面。用 Git 安裝時，YASP 附的檔案不能改。
+它們只是起點：套用一個，改鏈的設定，再用 **Save as New Preset…** 存成自己的 preset。專案裡的 preset 在選單裡排在 YASP 附的下面。從 npm 或用 Git 安裝時，YASP 附的檔案不能改。
 
 ## Motion
 

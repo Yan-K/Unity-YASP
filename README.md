@@ -28,6 +28,14 @@ Bone physics and constraints for Unity. Hair, skirts and tails swing, and object
 
 ## Install
 
+### From npm
+
+1. In Unity open **Edit > Project Settings > Package Manager** and add a scoped registry:
+   - Name: `Yan-K`
+   - URL: `https://registry.npmjs.org`
+   - Scope: `com.yank`
+2. Open **Window > Package Manager** (newer versions: **Window > Package Management > Package Manager**), choose **My Registries** and install YASP.
+
 ### From a release
 
 1. Download `com.yank.yasp-<version>.unitypackage` from [Releases](https://github.com/Yan-K/Unity-YASP/releases).
