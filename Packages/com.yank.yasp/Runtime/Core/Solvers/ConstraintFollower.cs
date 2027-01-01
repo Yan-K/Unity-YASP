@@ -14,6 +14,19 @@ namespace YanK.Yasp.Core
             return sum;
         }
 
+        // How many sources a scale offset counts. The sum of the weights has to be above 0.
+        public static float CountSources(in SimData data, in ConstraintRecord record)
+        {
+            float parts = 0f, largest = 0f;
+            for (int i = 0; i < record.SourceCount; i++)
+            {
+                float weight = data.Sources[record.FirstSource + i].Weight;
+                parts += ConstraintRules.OffsetPart(weight);
+                largest = math.max(largest, weight);
+            }
+            return ConstraintRules.CountSources(parts, largest);
+        }
+
         // In the space of the target's parent, and without ConstraintState.Offset. Only has what this kind of constraint changes.
         // The sum of the weights has to be above 0. False if there is no direction to aim at and never was one.
         public static bool TryFollow(
@@ -25,11 +38,13 @@ namespace YanK.Yasp.Core
 
             // C3 to C5, C9.
             float3 sum = float3.zero;
-            quaternion rotation = quaternion.identity;
+            float4 turn = float4.zero;
             float3 scale = 1f;
+            float upToHere = 0f;
             for (int i = 0; i < record.SourceCount; i++)
             {
                 SourceRecord source = data.Sources[record.FirstSource + i];
+                if (source.Weight == 0f) continue;
                 LocalPose pose = ConstraintRules.ReadPose(data, source.Node, source.Late, source.LateChain, inLocalSpace);
                 if (record.Kind == ConstraintKind.Parent)
                 {
@@ -39,14 +54,18 @@ namespace YanK.Yasp.Core
                     pose.Rotation = math.mul(pose.Rotation, offset.rot);
                 }
 
-                // Of all weights, not only of those up to here. So the order of the sources matters.
-                float share = source.Weight / weights;
+                // The average of the sources up to here, and then of all.
+                float before = upToHere;
+                upToHere += source.Weight;
+                float share = source.Weight / upToHere;
                 sum += source.Weight * pose.Position;
-                rotation = i == 0 ? pose.Rotation : math.nlerp(rotation, pose.Rotation, share);
-                if (record.Kind == ConstraintKind.Scale) scale *= ConstraintRules.ScalePart(pose.Scale, share);
+                turn = ConstraintRules.AddTurn(turn, pose.Rotation, share);
+                if (record.Kind == ConstraintKind.Scale)
+                    scale = ConstraintRules.ScalePart(scale, before / upToHere) * ConstraintRules.ScalePart(pose.Scale, share);
             }
 
             result = current;
+            var rotation = new quaternion(turn);
             float3 position = ConstraintRules.AveragePosition(sum, weights);
             if (Aims(record.Kind))
             {
@@ -86,7 +105,7 @@ namespace YanK.Yasp.Core
                 if (!TryFollow(data, record, parent, weights, ref state, out LocalPose without, ref errors)) return false;
                 LocalPose offset = state.Offset;
                 if (record.Kind == ConstraintKind.Position) offset.Position = wanted.Position - without.Position;
-                else if (record.Kind == ConstraintKind.Scale) offset.Scale = ConstraintRules.ScaleOffsetFor(wanted.Scale, without.Scale, weights, record.SourceCount);
+                else if (record.Kind == ConstraintKind.Scale) offset.Scale = ConstraintRules.ScaleOffsetFor(wanted.Scale, without.Scale, weights, CountSources(data, record));
                 else offset.Rotation = math.normalize(math.mul(math.conjugate(without.Rotation), wanted.Rotation));
                 if (offset.IsFinite) state.Offset = offset;
                 return true;

@@ -80,7 +80,7 @@ namespace YanK.Yasp.Editor
         // the number of sources (C7b). False if there is nothing to follow.
         public static bool TryGetScale(YaspScaleConstraint constraint, out Vector3 factor)
         {
-            bool found = TryCount(constraint, out float weights, out int sources);
+            bool found = TryCount(constraint, out float weights, out float sources);
             factor = found ? ConstraintRules.AddScaleOffset(1f, constraint.ScaleOffset, weights, sources) : new float3(1f);
             return found;
         }
@@ -89,7 +89,7 @@ namespace YanK.Yasp.Editor
         public static Vector3 OffsetFor(YaspScaleConstraint constraint, Vector3 factor)
         {
             Vector3 old = constraint.ScaleOffset;
-            if (!TryCount(constraint, out float weights, out int sources)) return old;
+            if (!TryCount(constraint, out float weights, out float sources)) return old;
             Vector3 offset = ConstraintRules.ScaleOffsetFor(factor, 1f, weights, sources);
             return new Vector3(TidyScale(old.x, offset.x), TidyScale(old.y, offset.y), TidyScale(old.z, offset.z));
         }
@@ -125,19 +125,22 @@ namespace YanK.Yasp.Editor
             return true;
         }
 
-        // Like the simulation, also those without any weight. False if none of them has any.
-        private static bool TryCount(YaspConstraint constraint, out float weights, out int sources)
+        // Like ConstraintFollower.CountSources. False if none of them has any weight.
+        private static bool TryCount(YaspConstraint constraint, out float weights, out float sources)
         {
-            weights = 0f;
-            sources = 0;
+            weights = sources = 0f;
+            float parts = 0f, largest = 0f;
             for (int i = 0; i < constraint.SourceCount; i++)
             {
                 ConstraintSource source = constraint.ReadSource(i);
                 if (source.Transform == null) continue;
                 weights += source.Weight;
-                sources++;
+                parts += ConstraintRules.OffsetPart(source.Weight);
+                largest = Mathf.Max(largest, source.Weight);
             }
-            return weights > 0f;
+            if (weights <= 0f) return false;
+            sources = ConstraintRules.CountSources(parts, largest);
+            return true;
         }
 
         // To about a hundredth of the value, as scales can be very small or large.

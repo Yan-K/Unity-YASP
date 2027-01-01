@@ -141,6 +141,8 @@ namespace YanK.Yasp.Editor.Tests.SceneHandles
         [TestCase(0.5f, 0.5f)]
         [TestCase(3f, 1f)]
         [TestCase(2f, 0f)]
+        [TestCase(0f, 1f, 1f)]
+        [TestCase(1f, 0.05f)]
         public void ScalesLikeTheSimulation(params float[] weights)
         {
             YaspScaleConstraint constraint = CreateScale(weights);

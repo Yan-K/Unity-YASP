@@ -45,6 +45,16 @@
       ]
     },
     {
+      "reason": "The rotation that three or more sources give is their weighted average, so a source with the weight 0 doesn't count. The measured one turns toward one source after the other, which makes the order count, and the first source also without any weight (constraints.md, C4). Decided by the user on 2027-01-02.",
+      "cases": [
+        "constraint-070", "constraint-071", "constraint-172", "constraint-173", "constraint-502", "constraint-532", "constraint-550", "constraint-558",
+        "constraint-562", "constraint-576", "constraint-594", "constraint-606", "constraint-612", "constraint-618", "constraint-630", "constraint-634",
+        "constraint-636", "constraint-678", "constraint-679", "constraint-1064", "constraint-1065", "constraint-1066", "constraint-1067", "constraint-1068",
+        "constraint-1069", "constraint-1086", "constraint-1087", "constraint-1088", "constraint-1089", "constraint-1090", "constraint-1091", "constraint-1092",
+        "constraint-715", "constraint-718"
+      ]
+    },
+    {
       "reason": "A scale constraint with several sources doesn't jump when it calculates its offset on release. The measured one does (constraints.md, C17). Decided by the user on 2026-12-19.",
       "cases": [
         "constraint-407", "constraint-581", "constraint-1079", "constraint-1080", "constraint-1081", "constraint-1082", "constraint-1084",

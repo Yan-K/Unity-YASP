@@ -54,7 +54,7 @@ Constrained Object 和它下面的設定都在 **Options** 裡。Options 收起�
 - 只有一個來源時，它的權重只要不是 0 就沒有差別。想只跟一半，用 constraint 的 **Weight**。
 - 所有來源都不見了，或權重都是 0 時，物件回到靜止姿勢；打開 Object Is Animated 時則留在動畫的姿勢。清單是空的時，什麼都不會發生。
 - 來源的物件停用了，還是會算。
-- 有三個以上的來源時，順序會影響旋轉的結果。拖曳來源左邊的把手可以改順序。
+- 來源的順序只會影響旋轉，而且要有兩個來源的方向差 120° 以上才會。拖曳來源左邊的把手可以改順序。
 - 同時選了好幾個 constraint 時，清單只顯示它們都有的來源。來源比較多的 constraint，其他來源維持原樣。
 - Rebake On Release 只有在 Weight 是 1 時，才能讓物件留在原地。
 - 有 Smoothing Seconds 時，物件從上一幀的位置繼續走。同一個物件的動畫沒有影響。打開 Object Is Animated 時，只有往來源走的那段會變慢，動畫和 Weight 的變化會馬上生效。
@@ -82,7 +82,7 @@ constraint 有哪些設定，看它控制什麼。
 
 Parent constraint 的每個來源，各有自己的 **Position Offset** 和 **Rotation Offset**。它們代表物件在來源的本地座標裡的位置。來源的縮放不算。
 
-用 Scale Offset 時，Scale constraint 所有來源的權重加起來應該等於來源的數量，例如每個都是 1。比較小時偏移會變強，比較大時會變弱。沒有物件的來源不算。
+用 Scale Offset 時，Scale constraint 所有來源的權重加起來應該等於來源的數量，例如每個都是 1。比較小時偏移會變強，比較大時會變弱。沒有物件或權重是 0 的來源不算。
 
 想用滑鼠改偏移，在 Scene view 的工具裡選 **Edit YASP**。見[預覽和 Scene view](preview.md#edit-yasp)。
 

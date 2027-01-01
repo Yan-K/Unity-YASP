@@ -54,7 +54,7 @@ Constrained Object and everything below it is in **Options**. While Options is c
 - With a single source, its weight makes no difference unless it is 0. To follow only halfway, use the **Weight** of the constraint.
 - If all sources are missing or have the weight 0, the object goes to its rest pose, or stays in its animated pose with Object Is Animated. With an empty list nothing happens.
 - A source still counts while its object is switched off.
-- With three or more sources, their order changes the result of a rotation. Drag a source by the handle on its left to change the order.
+- The order of the sources only matters for a rotation, and only when two of them are turned 120° or more apart. Drag a source by the handle on its left to change the order.
 - With several constraints selected, the list only shows the sources that all of them have. A constraint with more sources keeps the others as they are.
 - Rebake On Release keeps the object in place only with Weight 1.
 - With Smoothing Seconds, the object goes on from where it was in the last frame. An animation of the same object makes no difference. With Object Is Animated, only the way to the sources is smoothed. The animation and changes of Weight count at once.
@@ -82,7 +82,7 @@ Which of these a constraint has depends on what it controls.
 
 On a Parent constraint, every source has its own **Position Offset** and **Rotation Offset**. They say where the object is in the local space of the source. The scale of the source doesn't count.
 
-The weights of the sources of a Scale constraint should add up to the number of sources if you use Scale Offset, for example with 1 for each. The offset is stronger below that, and weaker above it. Sources without an object don't count.
+The weights of the sources of a Scale constraint should add up to the number of sources if you use Scale Offset, for example with 1 for each. The offset is stronger below that, and weaker above it. Sources without an object or with the weight 0 don't count.
 
 To change the offsets with the mouse, choose **Edit YASP** in the tools of the Scene view. See [Preview and Scene view](preview.md#edit-yasp).
 

@@ -16,6 +16,25 @@ namespace YanK.Yasp.Core
         // Measured: a single source isn't divided by its weight, which pulls the target toward the zero point of the world.
         public static float3 AveragePosition(float3 sum, float weights) => sum / weights;
 
+        // C4. The weighted average of the rotations up to this one, which has to be normalized at the end. Average: of those before it, 0 for none.
+        // Share: of the weights up to this one. Each rotation is added with the sign that is closer to the average, which so can't become 0. The
+        // order only matters when two of them are 120 degrees or more apart, as the short way to one can depend on the others then.
+        // Measured: normalized after every source, and with their shares of all weights. So the order always matters, and the first of three or
+        // more sources counts even without any weight.
+        public static float4 AddTurn(float4 average, quaternion rotation, float share)
+        {
+            float side = math.dot(average, rotation.value);
+
+            // Half a turn apart, rounding would decide and the target could turn around at any time. This is always the same side, seen from
+            // the sources before it. The numbers are only there so that no usual axis is at a right angle to them.
+            if (math.abs(side) < kHalfTurn)
+                side = math.dot(math.mul(math.conjugate(new quaternion(average)), rotation).value.xyz, new float3(1f, 0.77f, 0.34f));
+            return math.lerp(average, side < 0f ? -rotation.value : rotation.value, share);
+        }
+
+        // Cosine of half the angle between two rotations that count as half a turn apart.
+        private const float kHalfTurn = 1e-6f;
+
         // C24. Up axes on the same line as the aim axis can't point anywhere, so the target only turns the short way from Z to the aim
         // axis. The same for both directions of the up axis.
         // Measured: half a turn more when they point in opposite directions.
@@ -59,12 +78,12 @@ namespace YanK.Yasp.Core
         public static quaternion AddRoll(quaternion rotation, float radians) => math.mul(rotation, quaternion.RotateZ(-radians));
 
         // C5, C7b. Every source brings the offset along once, whatever its weight is, and then they are averaged. So the offset of a scale
-        // gets stronger when the weights add up to less than the number of sources. Other offsets don't.
-        public static float3 AddScaleOffset(float3 scale, float3 offset, float weights, int sources) =>
+        // gets stronger when the weights add up to less than the number of sources. Other offsets don't. See CountSources.
+        public static float3 AddScaleOffset(float3 scale, float3 offset, float weights, float sources) =>
             scale * ConstraintMath.SignedPower(offset, sources / weights);
 
         // The offset that gives this result. An axis that is 0 stays 0 with any offset.
-        public static float3 ScaleOffsetFor(float3 result, float3 withoutOffset, float weights, int sources)
+        public static float3 ScaleOffsetFor(float3 result, float3 withoutOffset, float weights, float sources)
         {
             bool3 visible = withoutOffset != 0f;
             return math.select(1f, ConstraintMath.SignedPower(result / math.select(1f, withoutOffset, visible), weights / sources), visible);
@@ -88,6 +107,13 @@ namespace YanK.Yasp.Core
         }
 
         // Not measured.
+
+        // C5, C7b. How much of the offset of a scale a source brings along. Below a weight of 0.1 it gets less, so that nothing jumps when the
+        // weight goes to 0. Nothing was measured with an offset and a weight below that.
+        public static float OffsetPart(float weight) => math.min(1f, weight / 0.1f);
+
+        // Parts: the sum of OffsetPart. With equal weights it is the number of sources, however small they are.
+        public static float CountSources(float parts, float largest) => parts / OffsetPart(largest);
 
         // C5. The weighted geometric average is the product of these. The signs of all sources are multiplied too, and one source with
         // the scale 0 makes the result 0.
