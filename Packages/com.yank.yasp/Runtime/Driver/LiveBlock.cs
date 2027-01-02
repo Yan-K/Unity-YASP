@@ -380,20 +380,16 @@ namespace YanK.Yasp
             foreach (Constraint constraint in _constraints) objects.Add(constraint.Component);
         }
 
-        // The first bone of a chain goes wherever something puts it, and rests there from then on, unless an animation can do that: then only
-        // when it gets another parent, see TakeNewParent. The bones of another chain can't be moved either.
+        // See SceneDescription.FindMovedRoots. The others only rest somewhere else when they get another parent, see TakeNewParent.
         private void FindMovedRoots()
         {
-            var inside = new HashSet<int>();
-            foreach (ChainDescription chain in Description.Simulation.Chains)
-                for (int i = 1; i < chain.Nodes.Count; i++) inside.Add(chain.Nodes[i]);
+            bool[] moved = Description.FindMovedRoots();
             var nodes = new List<int>();
             var rest = new List<LocalPose>();
             for (int i = 0; i < _chains.Length; i++)
             {
+                if (!moved[i]) continue;
                 int root = Description.Simulation.Chains[i].Nodes[0];
-                Transform above = Description.Nodes[root].parent;
-                if (inside.Contains(root) || (above != null && IsAnimated(above))) continue;
                 Sim.SetRootMoves(i, true);
                 if (_movedRoots.Contains(root)) continue;
                 _movedRoots.Add(root);
@@ -402,10 +398,6 @@ namespace YanK.Yasp
             }
             _link.SetMovedRoots(nodes, rest);
         }
-
-        // By something on it or above it.
-        private static bool IsAnimated(Transform obj) =>
-            obj.GetComponentInParent<Animator>(true) != null || obj.GetComponentInParent<Animation>(true) != null;
 
         // Where the first bones of chains rest now. Comes before anything else needs their rest poses. Root: the node of the description of one
         // that something can have moved again since the last frame, or -1.
@@ -653,7 +645,7 @@ namespace YanK.Yasp
                     else if (!isAnimated) moved &= ~PoseParts.Rotation;
                 }
             }
-            else if (moved != PoseParts.None && _link.WasMovedOften(node) && IsAnimated(bone))
+            else if (moved != PoseParts.None && _link.WasMovedOften(node) && SceneDescription.IsAnimated(bone))
             {
                 // That is only where the animation is now. A chain that doesn't follow it swings back from there.
                 if (!isAnimated)

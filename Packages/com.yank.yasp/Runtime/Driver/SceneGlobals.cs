@@ -156,7 +156,7 @@ namespace YanK.Yasp
         }
 
         // See GlobalColliders.Add. The same in every run, which string.GetHashCode isn't.
-        private static uint HashOf(string name)
+        internal static uint HashOf(string name)
         {
             unchecked
             {

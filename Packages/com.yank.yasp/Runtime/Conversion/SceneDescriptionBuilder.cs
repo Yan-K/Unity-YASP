@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Unity.Mathematics;
 using UnityEngine;
 using YanK.Yasp.Core;
@@ -32,8 +33,12 @@ namespace YanK.Yasp
         private readonly Dictionary<YaspCollider, int> _colliders = new Dictionary<YaspCollider, int>();
         private readonly HashSet<Transform> _chainRoots = new HashSet<Transform>();
 
-        // Global colliders that only constraints move. Chains can wait for those like for the ones in their list.
-        private readonly List<YaspCollider> _constrainedGlobals = new List<YaspCollider>();
+        // Global colliders that every chain with UseGlobalColliders has in its list. Those that only constraints move, as chains can wait for them
+        // like for the other ones in their list. With BuildAlone all of them, and only for the chains that collide with them.
+        private readonly List<YaspCollider> _listedGlobals = new List<YaspCollider>();
+
+        // The object at the top of the character. Only with BuildAlone, or else the one at the top of the scene counts.
+        private Transform _top;
 
         // Constraints can switch to local space at any time, and then need the local pose of these.
         private readonly HashSet<Transform> _readLocally = new HashSet<Transform>();
@@ -59,6 +64,17 @@ namespace YanK.Yasp
             builder.Add(roots, components);
             return builder._result;
         }
+
+        // For a simulation that runs by itself, without SceneGlobals. So the global colliders are in the lists of the chains, also those from
+        // elsewhere that are in components. And the character is what is below the root, which can be anywhere in the scene.
+        public static SceneDescription BuildAlone(Transform root, IEnumerable<YaspComponent> components, IReadOnlyDictionary<Transform, LocalPose> rest)
+        {
+            var builder = new SceneDescriptionBuilder(rest) { _top = root };
+            builder.Add(new[] { root }, components);
+            return builder._result;
+        }
+
+        private bool IsAlone => !(_top is null);
 
         private void Add(IReadOnlyList<Transform> roots, IEnumerable<YaspComponent> components)
         {
@@ -102,11 +118,25 @@ namespace YanK.Yasp
 
             List<YaspCollider> globals = FindMovedGlobals(sorted);
             foreach (YaspCollider collider in globals)
-                if (!FollowsChain(collider.Subject)) _constrainedGlobals.Add(collider);
+                if (!FollowsChain(collider.Subject)) _listedGlobals.Add(collider);
+            if (IsAlone) ListOtherGlobals(sorted);
 
             foreach ((YaspChain chain, List<Bone> bones, int order) in chains) AddChain(chain, bones, order);
             foreach ((YaspConstraint constraint, int order) in constraints) AddConstraint(constraint, order);
+            if (IsAlone) return;
             foreach (YaspCollider collider in globals) _result.MovedGlobals.Add(AddCollider(collider));
+        }
+
+        // In the order in which SceneGlobals lets them push.
+        private void ListOtherGlobals(List<YaspComponent> components)
+        {
+            var others = new List<YaspCollider>();
+            foreach (YaspComponent component in components)
+            {
+                if (component is YaspCollider { IsGlobal: true, IsFromNewerVersion: false } collider && collider.Subject != null && !_listedGlobals.Contains(collider))
+                    others.Add(collider);
+            }
+            _listedGlobals.AddRange(others.OrderBy(collider => SceneGlobals.HashOf(collider.Subject.name)));
         }
 
         private static bool IsBelowAny(Transform obj, IReadOnlyList<Transform> roots)
@@ -116,7 +146,7 @@ namespace YanK.Yasp
             return false;
         }
 
-        // All other global colliders aren't part of a description: they are the same for all characters, see SceneGlobals.
+        // All other global colliders aren't part of a description: they are the same for all characters, see SceneGlobals. Except with BuildAlone.
         private List<YaspCollider> FindMovedGlobals(List<YaspComponent> components)
         {
             var found = new List<YaspCollider>();
@@ -260,14 +290,15 @@ namespace YanK.Yasp
             }
             if (chain.UseGlobalColliders)
             {
-                foreach (YaspCollider collider in _constrainedGlobals)
+                foreach (YaspCollider collider in _listedGlobals)
                 {
+                    if (IsAlone && !chain.UsesGlobal(collider)) continue;
                     int index = AddCollider(collider);
                     if (!description.Colliders.Contains(index)) description.Colliders.Add(index);
                 }
             }
 
-            Transform top = chain.Subject.root;
+            Transform top = IsAlone ? _top : chain.Subject.root;
             if (top != chain.Subject) description.LocomotionNode = AddNode(top);
 
             var link = new ChainLink(chain, CurvePositions.Find(parents, chain.BranchMode));

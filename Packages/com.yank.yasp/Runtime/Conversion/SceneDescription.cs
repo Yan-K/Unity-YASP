@@ -20,6 +20,27 @@ namespace YanK.Yasp
         public readonly List<int> MovedGlobals = new List<int>();
 
         public readonly List<SceneProblem> Problems = new List<SceneProblem>();
+
+        // For each chain: whether its first bone goes wherever something puts it, and rests there from then on. Not if an animation can move it,
+        // and not if it is also a bone of another chain.
+        public bool[] FindMovedRoots()
+        {
+            var inside = new HashSet<int>();
+            foreach (ChainDescription chain in Simulation.Chains)
+                for (int i = 1; i < chain.Nodes.Count; i++) inside.Add(chain.Nodes[i]);
+            var moved = new bool[Chains.Count];
+            for (int i = 0; i < moved.Length; i++)
+            {
+                int root = Simulation.Chains[i].Nodes[0];
+                Transform above = Nodes[root].parent;
+                moved[i] = !inside.Contains(root) && (above == null || !IsAnimated(above));
+            }
+            return moved;
+        }
+
+        // By something on it or above it.
+        public static bool IsAnimated(Transform obj) =>
+            obj.GetComponentInParent<Animator>(true) != null || obj.GetComponentInParent<Animation>(true) != null;
     }
 
     internal readonly struct ChainLink

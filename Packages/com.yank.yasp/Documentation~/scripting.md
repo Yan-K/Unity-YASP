@@ -543,6 +543,166 @@ public class SoftTail : MonoBehaviour
 }
 ```
 
+## Simulate a character by yourself
+
+`YaspDescription` reads the components of a character, and makes a `SimScene` that moves like it. An editor tool can run the physics with that, without Play Mode and without changing the scene. [Simulate without a scene](#simulate-without-a-scene) has more about `SimScene`. An assembly definition needs references to `YanK.Yasp`, `YanK.Yasp.Core` and `Unity.Mathematics`.
+
+This example shows any frame of an animation on a copy of the character. It saves a state every 30 frames and starts from the last one before the frame, so the frame looks the same as when everything is played from the start.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using YanK.Yasp;
+using YanK.Yasp.Core;
+
+public sealed class PhysicsTrack : IDisposable
+{
+    private const int FramesPerState = 30;
+
+    private readonly YaspDescription description;
+    private readonly Func<Transform, Transform> copyOf;
+    private readonly Action<int> pose;
+    private readonly float frameSeconds;
+    private readonly List<SimState> states = new List<SimState>();
+    private readonly SimScene scene;
+
+    // How many of the states are still right, and the frame that comes next.
+    private int count;
+    private int next;
+
+    // Original: the character with the components. CopyOf: finds the bone of the copy for one of the original.
+    // Pose: puts the copy into the pose of the animation in a frame, and every bone that isn't animated into its rest pose.
+    public PhysicsTrack(Transform original, Func<Transform, Transform> copyOf, Action<int> pose, float frameRate)
+    {
+        description = YaspDescription.Read(original);
+        scene = description.CreateScene(useJobs: true);
+        this.copyOf = copyOf;
+        this.pose = pose;
+        frameSeconds = 1f / frameRate;
+    }
+
+    public void Show(int frame)
+    {
+        int state = Math.Min(frame / FramesPerState, count - 1);
+        if (frame < next || state * FramesPerState > next)
+        {
+            scene.Restore(states[state]);
+            next = state * FramesPerState;
+        }
+        for (; next <= frame; next++)
+        {
+            if (next == count * FramesPerState)
+            {
+                if (count == states.Count) states.Add(new SimState());
+                scene.Save(states[count++]);
+            }
+            pose(next);
+            description.ReadInputs(scene, copyOf);
+            scene.Advance(frameSeconds);
+        }
+        description.WriteOutputs(scene, copyOf);
+    }
+
+    // The animation is different from this frame on.
+    public void AnimationChanged(int frame)
+    {
+        count = Math.Min(count, frame / FramesPerState + 1);
+        if (next > frame) Rewind();
+    }
+
+    // False: this can't go on with the components, so make a new PhysicsTrack.
+    public bool SettingsChanged()
+    {
+        if (!description.UpdateSettings(scene)) return false;
+        count = Math.Min(count, 1);
+        Rewind();
+        return true;
+    }
+
+    public void Dispose() => scene.Dispose();
+
+    private void Rewind()
+    {
+        if (count == 0) return;
+        scene.Restore(states[count - 1]);
+        next = (count - 1) * FramesPerState;
+    }
+}
+```
+
+This example poses bones along a path, and finds out how far they swing from there. It writes nothing to the scene.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using Unity.Mathematics;
+using UnityEngine;
+using YanK.Yasp;
+using YanK.Yasp.Core;
+using YanK.Yasp.Editor;
+
+public sealed class PathPreview : IDisposable
+{
+    private readonly YaspDescription description;
+    private readonly SimScene scene;
+    private readonly List<YaspWind> winds;
+    private readonly IDisposable pause;
+
+    public PathPreview(Transform character, YaspChain chain, IEnumerable<YaspCollider> globalColliders, IEnumerable<YaspWind> winds)
+    {
+        // First, so that Read finds the bones in their rest pose.
+        pause = YaspPreview.Pause("Path Tool", character);
+        description = YaspDescription.Read(character, globalColliders: globalColliders, adjust: d =>
+        {
+            int index = d.IndexOf(chain);
+            if (index >= 0) d.Simulation.Chains[index].Motion.BonesAreAnimated = true;
+        });
+        scene = description.CreateScene(useJobs: true);
+        this.winds = new List<YaspWind>(winds);
+    }
+
+    // Path: the local poses of the bones on the path. Swing: how far each of them has turned away from there.
+    public void Advance(float deltaTime, IReadOnlyDictionary<Transform, LocalPose> path, Dictionary<Transform, quaternion> swing)
+    {
+        // Everything that isn't on the path is where it is in the scene.
+        description.ReadInputs(scene);
+        foreach (KeyValuePair<Transform, LocalPose> bone in path)
+        {
+            int node = description.IndexOf(bone.Key);
+            if (node >= 0) description.SetInput(scene, node, bone.Value);
+        }
+        description.SetWinds(scene, YaspWinds.Read(winds));
+        scene.Advance(deltaTime);
+        foreach (KeyValuePair<Transform, LocalPose> bone in path)
+        {
+            int node = description.IndexOf(bone.Key);
+            if (node >= 0) swing[bone.Key] = math.mul(math.inverse(bone.Value.Rotation), scene.GetOutputLocal(node).Rotation);
+        }
+    }
+
+    public void Dispose()
+    {
+        pause.Dispose();
+        scene.Dispose();
+    }
+}
+```
+
+- **Input:** Every frame needs the pose of the animation, and never the result of the last frame. Put all bones back into their rest pose before you sample a clip, also those that the clip doesn't have. Otherwise the frames after `Restore` are wrong.
+- **Poses from elsewhere:** Use `description.SetInput` and not `scene.SetInputLocal`. With that one, the first bone of a chain stays where it is when there is no Animator above it. A node with `WorldInput` in `Simulation.Nodes` takes `scene.SetInputWorld`, for example with `WorldPose.FromMatrix(obj.localToWorldMatrix, obj.rotation)`.
+- **Numbers of the nodes:** `Nodes[i]` is node `i` of the `SimScene`, so a thread that only has numbers can use `SetInput`, `SetInputWorld` and `GetOutputLocal` with `i`. It is null for the end of a last bone with a Tip Offset, which needs no input. `IndexOf` finds the node of an object, and `MovedNodes` has those that a chain or a constraint can move.
+- **Rest pose:** `Read` and `UpdateSettings` take the pose in the scene. If the [preview](preview.md) is running, [pause it](#pause-the-preview) first. If something else has moved the character, pass the local poses from before as `rest`.
+- **What is switched off** is in the description, but it doesn't move. So read the original, and not a copy with its components switched off.
+- **Global colliders and wind:** Pass global colliders that aren't below the character as `globalColliders`. There is no wind until you call `SetWinds`, in every frame after the inputs and before `Advance`.
+- **Other settings than the components:** `adjust` is called each time after the components were read, so what it changes in `Simulation` stays after `UpdateSettings`. It can only change settings. With `SmoothingSeconds` at 0 in the `Settings` of every constraint and without Hold In World, constraints need no states: any frame is right by itself.
+- **Changed components:** `UpdateSettings` takes new settings over. Throw away the states from before, as they have the old motion. It returns false with other components, bones, sources or colliders, with another Tip Offset, Ignored, Branch Mode or Global, and with another order in the Hierarchy. Nothing has changed then. Call `Read` and `CreateScene` again.
+- **Bones Are Animated** works as in Play Mode: while it is off, only the scale of the animated bones counts.
+- **Long frames:** `Advance` runs at most 0.1 seconds. Call it several times for more.
+- **Teleports** aren't detected. In the frame where the character is somewhere else, call `scene.Block.BringChain(i)` for every chain and then `scene.Block.IgnoreMovement()`, before `Advance`. Otherwise the bones swing far.
+- **Not included:** the steps per second of the project settings, Pause When Invisible, Movement Base and grabs. Set `scene.Block.StepRule`, and call `SetChainPaused`, `SetMovementBase` and `Grab`.
+- **Threads:** `Read`, `UpdateSettings`, `ReadInputs`, `WriteOutputs`, `IndexOf` and `YaspWinds.Read` only work on the main thread. Everything else works on any thread without `useJobs`. Don't call `UpdateSettings` while another thread uses the description: read another one for that thread.
+
 ## Simulate without a scene
 
 `SimScene` runs the same simulation from plain numbers, without any components, for example to bake an animation in the editor. It is in the namespace `YanK.Yasp.Core`. An assembly definition needs references to `YanK.Yasp.Core` and `Unity.Mathematics`.
@@ -593,6 +753,7 @@ public sealed class Bake : IDisposable
 ```
 
 - **Size:** Save after `Advance` and before the next input. Otherwise a state also has to keep the new input. `SizeInBytes` tells how large it is. Saving into the same `SimState` again creates no garbage.
+- **Input after `Restore`:** Every frame needs the pose of the animation as its input, and not the result of the last frame. That one is different after `Restore`.
 - **Settings** aren't part of a state. These are everything that isn't a pose, such as the motion of chains, weights, colliders and what is switched on, and also the rest poses. Set them first and restore then. They count from the next frame on.
 - **Another `SimScene`** can go on from the state if it was made from the same description. With other nodes, chains or constraints, `Restore` throws an `ArgumentException` and changes nothing.
 - **Burst** rounds differently. For the same digits, both simulations have to run with it or both without it.

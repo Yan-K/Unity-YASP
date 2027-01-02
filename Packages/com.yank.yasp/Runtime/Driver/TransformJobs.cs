@@ -145,7 +145,7 @@ namespace YanK.Yasp
             }
 
             int place = index - LocalNodes.Length;
-            Mirror[place] = math.select(new float3(1f), new float3(-1f), (float3)transform.localScale < 0f);
+            Mirror[place] = ScenePose.MirrorOf(transform.localScale);
             float4x4 matrix = transform.localToWorldMatrix;
             Places[place] = new Place { Local = transform.localPosition, World = matrix };
             int node = WorldObjects[place].Node;

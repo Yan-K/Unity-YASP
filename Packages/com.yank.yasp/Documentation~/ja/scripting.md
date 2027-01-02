@@ -543,6 +543,166 @@ public class SoftTail : MonoBehaviour
 }
 ```
 
+## 自分でキャラクターをシミュレーションする
+
+`YaspDescription` は、キャラクターのコンポーネントを読み取り、同じように動く `SimScene` を作ります。エディターツールは、Play Mode に入らず、シーンも変えずに、自分で物理を実行できます。`SimScene` については、[シーンなしでシミュレーションする](#シーンなしでシミュレーションする)を見てください。アセンブリ定義には、`YanK.Yasp`、`YanK.Yasp.Core`、`Unity.Mathematics` への参照が必要です。
+
+次の例は、アニメーションの好きなフレームを、キャラクターのコピーで表示します。30 フレームごとに状態を保存し、そのフレームより前の最後の状態から始めるので、最初から再生した場合と同じ結果になります。
+
+```csharp
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using YanK.Yasp;
+using YanK.Yasp.Core;
+
+public sealed class PhysicsTrack : IDisposable
+{
+    private const int FramesPerState = 30;
+
+    private readonly YaspDescription description;
+    private readonly Func<Transform, Transform> copyOf;
+    private readonly Action<int> pose;
+    private readonly float frameSeconds;
+    private readonly List<SimState> states = new List<SimState>();
+    private readonly SimScene scene;
+
+    // How many of the states are still right, and the frame that comes next.
+    private int count;
+    private int next;
+
+    // Original: the character with the components. CopyOf: finds the bone of the copy for one of the original.
+    // Pose: puts the copy into the pose of the animation in a frame, and every bone that isn't animated into its rest pose.
+    public PhysicsTrack(Transform original, Func<Transform, Transform> copyOf, Action<int> pose, float frameRate)
+    {
+        description = YaspDescription.Read(original);
+        scene = description.CreateScene(useJobs: true);
+        this.copyOf = copyOf;
+        this.pose = pose;
+        frameSeconds = 1f / frameRate;
+    }
+
+    public void Show(int frame)
+    {
+        int state = Math.Min(frame / FramesPerState, count - 1);
+        if (frame < next || state * FramesPerState > next)
+        {
+            scene.Restore(states[state]);
+            next = state * FramesPerState;
+        }
+        for (; next <= frame; next++)
+        {
+            if (next == count * FramesPerState)
+            {
+                if (count == states.Count) states.Add(new SimState());
+                scene.Save(states[count++]);
+            }
+            pose(next);
+            description.ReadInputs(scene, copyOf);
+            scene.Advance(frameSeconds);
+        }
+        description.WriteOutputs(scene, copyOf);
+    }
+
+    // The animation is different from this frame on.
+    public void AnimationChanged(int frame)
+    {
+        count = Math.Min(count, frame / FramesPerState + 1);
+        if (next > frame) Rewind();
+    }
+
+    // False: this can't go on with the components, so make a new PhysicsTrack.
+    public bool SettingsChanged()
+    {
+        if (!description.UpdateSettings(scene)) return false;
+        count = Math.Min(count, 1);
+        Rewind();
+        return true;
+    }
+
+    public void Dispose() => scene.Dispose();
+
+    private void Rewind()
+    {
+        if (count == 0) return;
+        scene.Restore(states[count - 1]);
+        next = (count - 1) * FramesPerState;
+    }
+}
+```
+
+次の例は、ボーンをパスに沿って配置し、そこからどれだけ揺れるかを求めます。シーンには何も書き込みません。
+
+```csharp
+using System;
+using System.Collections.Generic;
+using Unity.Mathematics;
+using UnityEngine;
+using YanK.Yasp;
+using YanK.Yasp.Core;
+using YanK.Yasp.Editor;
+
+public sealed class PathPreview : IDisposable
+{
+    private readonly YaspDescription description;
+    private readonly SimScene scene;
+    private readonly List<YaspWind> winds;
+    private readonly IDisposable pause;
+
+    public PathPreview(Transform character, YaspChain chain, IEnumerable<YaspCollider> globalColliders, IEnumerable<YaspWind> winds)
+    {
+        // First, so that Read finds the bones in their rest pose.
+        pause = YaspPreview.Pause("Path Tool", character);
+        description = YaspDescription.Read(character, globalColliders: globalColliders, adjust: d =>
+        {
+            int index = d.IndexOf(chain);
+            if (index >= 0) d.Simulation.Chains[index].Motion.BonesAreAnimated = true;
+        });
+        scene = description.CreateScene(useJobs: true);
+        this.winds = new List<YaspWind>(winds);
+    }
+
+    // Path: the local poses of the bones on the path. Swing: how far each of them has turned away from there.
+    public void Advance(float deltaTime, IReadOnlyDictionary<Transform, LocalPose> path, Dictionary<Transform, quaternion> swing)
+    {
+        // Everything that isn't on the path is where it is in the scene.
+        description.ReadInputs(scene);
+        foreach (KeyValuePair<Transform, LocalPose> bone in path)
+        {
+            int node = description.IndexOf(bone.Key);
+            if (node >= 0) description.SetInput(scene, node, bone.Value);
+        }
+        description.SetWinds(scene, YaspWinds.Read(winds));
+        scene.Advance(deltaTime);
+        foreach (KeyValuePair<Transform, LocalPose> bone in path)
+        {
+            int node = description.IndexOf(bone.Key);
+            if (node >= 0) swing[bone.Key] = math.mul(math.inverse(bone.Value.Rotation), scene.GetOutputLocal(node).Rotation);
+        }
+    }
+
+    public void Dispose()
+    {
+        pause.Dispose();
+        scene.Dispose();
+    }
+}
+```
+
+- **入力：** どのフレームにも、アニメーションのポーズを渡してください。前のフレームの結果は渡さないでください。クリップをサンプリングする前に、クリップにないボーンも含めて、すべてのボーンを静止ポーズに戻します。そうしないと、`Restore` の後のフレームが正しくなりません。
+- **別の場所から来るポーズ：** `scene.SetInputLocal` ではなく、`description.SetInput` を使ってください。`scene.SetInputLocal` では、上に Animator がないチェーンの最初のボーンが、元の場所にとどまります。`Simulation.Nodes` で `WorldInput` が true のノードには、`scene.SetInputWorld` を使います。たとえば `WorldPose.FromMatrix(obj.localToWorldMatrix, obj.rotation)` を渡します。
+- **ノードの番号：** `Nodes[i]` は `SimScene` のノード `i` です。そのため、数値だけを持つスレッドでも、`i` を使って `SetInput`、`SetInputWorld`、`GetOutputLocal` を呼び出せます。Tip Offset がある場合、最後のボーンの先端は null で、入力はいりません。`IndexOf` はオブジェクトのノードを返し、`MovedNodes` はチェーンやコンストレイントが動かせるノードの一覧です。
+- **静止ポーズ：** `Read` と `UpdateSettings` は、シーンの今のポーズを使います。[プレビュー](preview.md)の実行中は、先に[一時停止](#プレビューを一時停止する)してください。ほかのものがキャラクターを動かした場合は、その前のローカルのポーズを `rest` に渡します。
+- **オフになっているもの**も記述に含まれますが、動きません。そのため、コンポーネントをオフにしたコピーではなく、元のキャラクターを読み取ってください。
+- **グローバルコライダーと風：** キャラクターの下にないグローバルコライダーは、`globalColliders` に渡します。`SetWinds` を呼び出さない限り、風は吹きません。毎フレーム、入力の後、`Advance` の前に呼び出してください。
+- **コンポーネントと違う設定：** `adjust` は、コンポーネントを読み取るたびに呼び出されます。そのため、`Simulation` に加えた変更は、`UpdateSettings` の後も残ります。変えられるのは設定だけです。すべてのコンストレイントで `Settings` の `SmoothingSeconds` を 0 にし、Hold In World を使わなければ、コンストレイントに状態はいりません。どのフレームも、そのまま正しく計算できます。
+- **コンポーネントが変わったとき：** `UpdateSettings` は、新しい設定を反映します。前に保存した状態は古い設定での動きなので、捨ててください。コンポーネント、ボーン、ソース、コライダーが違うとき、Tip Offset、Ignored、Branch Mode、Global が違うとき、Hierarchy での順序が違うときは、false を返し、何も変更しません。その場合は、`Read` と `CreateScene` をもう一度呼び出してください。
+- **Bones Are Animated** は、Play Mode と同じように働きます。オフの間、ボーンのアニメーションはスケールだけが使われます。
+- **長いフレーム：** `Advance` が 1 回に進めるのは、最大 0.1 秒です。それより長い場合は、何回かに分けて呼び出してください。
+- **テレポート**は検出されません。キャラクターが別の場所に移るフレームでは、`Advance` の前に、すべてのチェーンで `scene.Block.BringChain(i)` を呼び出し、次に `scene.Block.IgnoreMovement()` を呼び出してください。そうしないと、ボーンが大きく揺れます。
+- **含まれないもの：** プロジェクト設定の 1 秒あたりのステップ数、Pause When Invisible、Movement Base、つかむ操作です。使うときは、`scene.Block.StepRule` を設定し、`SetChainPaused`、`SetMovementBase`、`Grab` を呼び出してください。
+- **スレッド：** `Read`、`UpdateSettings`、`ReadInputs`、`WriteOutputs`、`IndexOf`、`YaspWinds.Read` は、メインスレッドでだけ使えます。それ以外は、`useJobs` を使わなければ、どのスレッドでも使えます。別のスレッドが記述を使っている間は、`UpdateSettings` を呼び出さないでください。そのスレッド用に、もう 1 つ読み取ってください。
+
 ## シーンなしでシミュレーションする
 
 `SimScene` は、コンポーネントを使わずに、単純な数値から同じシミュレーションを実行します。たとえば、エディターでアニメーションをベイクするときに使います。名前空間は `YanK.Yasp.Core` です。アセンブリ定義には、`YanK.Yasp.Core` と `Unity.Mathematics` への参照が必要です。
@@ -593,6 +753,7 @@ public sealed class Bake : IDisposable
 ```
 
 - **サイズ：** `Advance` の後、次の入力の前に保存してください。そうしないと、状態は新しい入力も保持することになります。大きさは `SizeInBytes` で分かります。同じ `SimState` にもう一度保存しても、ガベージは発生しません。
+- **`Restore` の後の入力：** どのフレームの入力も、前のフレームの結果ではなく、アニメーションのポーズにしてください。`Restore` の後は、前のフレームの結果が変わります。
 - **設定**は状態に含まれません。設定とは、チェーンの動き方、ウェイト、コライダー、何がオンになっているかなど、ポーズ以外のすべてのことです。静止ポーズも設定に入ります。先に設定してから、`Restore` を呼び出してください。設定は次のフレームから反映されます。
 - **別の `SimScene`** でも、同じ記述から作られていれば、その状態から続けられます。ノード、チェーン、コンストレイントが異なると、`Restore` は `ArgumentException` をスローし、何も変更しません。
 - **Burst** では、丸め方が異なります。まったく同じ数値にするには、両方のシミュレーションを Burst ありで実行するか、両方とも Burst なしで実行する必要があります。

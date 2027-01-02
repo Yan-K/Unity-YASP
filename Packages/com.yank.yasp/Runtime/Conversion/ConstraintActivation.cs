@@ -58,15 +58,7 @@ namespace YanK.Yasp
             return result;
         }
 
-        internal static WorldPose PoseOf(Transform transform)
-        {
-            WorldPose pose = WorldPose.FromMatrix(transform.localToWorldMatrix, transform.rotation);
-            float3 mirror = 1f;
-            for (Transform t = transform; t != null; t = t.parent)
-                mirror *= math.select(new float3(1f), new float3(-1f), (float3)t.localScale < 0f);
-            pose.Mirror = mirror;
-            return pose;
-        }
+        internal static WorldPose PoseOf(Transform transform) => ScenePose.World(transform);
 
         private static Vector3 Degrees(quaternion rotation) => math.degrees(ConstraintMath.ToEuler(rotation));
     }

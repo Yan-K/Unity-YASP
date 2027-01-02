@@ -543,6 +543,166 @@ public class SoftTail : MonoBehaviour
 }
 ```
 
+## 自己模擬一個角色
+
+`YaspDescription` 讀取角色的元件，做出動作和它一樣的 `SimScene`。Editor 工具可以用它自己跑物理，不用進 Play Mode，也不會改到場景。`SimScene` 的說明在[不用場景的模擬](#不用場景的模擬)。assembly definition 要參照 `YanK.Yasp`、`YanK.Yasp.Core` 和 `Unity.Mathematics`。
+
+這個範例在角色的複製品上顯示動畫的任何一幀。它每 30 幀存一次狀態，從那一幀之前的最後一個狀態開始跑，所以結果和從頭播放一樣。
+
+```csharp
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using YanK.Yasp;
+using YanK.Yasp.Core;
+
+public sealed class PhysicsTrack : IDisposable
+{
+    private const int FramesPerState = 30;
+
+    private readonly YaspDescription description;
+    private readonly Func<Transform, Transform> copyOf;
+    private readonly Action<int> pose;
+    private readonly float frameSeconds;
+    private readonly List<SimState> states = new List<SimState>();
+    private readonly SimScene scene;
+
+    // How many of the states are still right, and the frame that comes next.
+    private int count;
+    private int next;
+
+    // Original: the character with the components. CopyOf: finds the bone of the copy for one of the original.
+    // Pose: puts the copy into the pose of the animation in a frame, and every bone that isn't animated into its rest pose.
+    public PhysicsTrack(Transform original, Func<Transform, Transform> copyOf, Action<int> pose, float frameRate)
+    {
+        description = YaspDescription.Read(original);
+        scene = description.CreateScene(useJobs: true);
+        this.copyOf = copyOf;
+        this.pose = pose;
+        frameSeconds = 1f / frameRate;
+    }
+
+    public void Show(int frame)
+    {
+        int state = Math.Min(frame / FramesPerState, count - 1);
+        if (frame < next || state * FramesPerState > next)
+        {
+            scene.Restore(states[state]);
+            next = state * FramesPerState;
+        }
+        for (; next <= frame; next++)
+        {
+            if (next == count * FramesPerState)
+            {
+                if (count == states.Count) states.Add(new SimState());
+                scene.Save(states[count++]);
+            }
+            pose(next);
+            description.ReadInputs(scene, copyOf);
+            scene.Advance(frameSeconds);
+        }
+        description.WriteOutputs(scene, copyOf);
+    }
+
+    // The animation is different from this frame on.
+    public void AnimationChanged(int frame)
+    {
+        count = Math.Min(count, frame / FramesPerState + 1);
+        if (next > frame) Rewind();
+    }
+
+    // False: this can't go on with the components, so make a new PhysicsTrack.
+    public bool SettingsChanged()
+    {
+        if (!description.UpdateSettings(scene)) return false;
+        count = Math.Min(count, 1);
+        Rewind();
+        return true;
+    }
+
+    public void Dispose() => scene.Dispose();
+
+    private void Rewind()
+    {
+        if (count == 0) return;
+        scene.Restore(states[count - 1]);
+        next = (count - 1) * FramesPerState;
+    }
+}
+```
+
+這個範例把骨頭擺在一條路徑上，算出它們從那裡晃開多少。它不會寫入場景。
+
+```csharp
+using System;
+using System.Collections.Generic;
+using Unity.Mathematics;
+using UnityEngine;
+using YanK.Yasp;
+using YanK.Yasp.Core;
+using YanK.Yasp.Editor;
+
+public sealed class PathPreview : IDisposable
+{
+    private readonly YaspDescription description;
+    private readonly SimScene scene;
+    private readonly List<YaspWind> winds;
+    private readonly IDisposable pause;
+
+    public PathPreview(Transform character, YaspChain chain, IEnumerable<YaspCollider> globalColliders, IEnumerable<YaspWind> winds)
+    {
+        // First, so that Read finds the bones in their rest pose.
+        pause = YaspPreview.Pause("Path Tool", character);
+        description = YaspDescription.Read(character, globalColliders: globalColliders, adjust: d =>
+        {
+            int index = d.IndexOf(chain);
+            if (index >= 0) d.Simulation.Chains[index].Motion.BonesAreAnimated = true;
+        });
+        scene = description.CreateScene(useJobs: true);
+        this.winds = new List<YaspWind>(winds);
+    }
+
+    // Path: the local poses of the bones on the path. Swing: how far each of them has turned away from there.
+    public void Advance(float deltaTime, IReadOnlyDictionary<Transform, LocalPose> path, Dictionary<Transform, quaternion> swing)
+    {
+        // Everything that isn't on the path is where it is in the scene.
+        description.ReadInputs(scene);
+        foreach (KeyValuePair<Transform, LocalPose> bone in path)
+        {
+            int node = description.IndexOf(bone.Key);
+            if (node >= 0) description.SetInput(scene, node, bone.Value);
+        }
+        description.SetWinds(scene, YaspWinds.Read(winds));
+        scene.Advance(deltaTime);
+        foreach (KeyValuePair<Transform, LocalPose> bone in path)
+        {
+            int node = description.IndexOf(bone.Key);
+            if (node >= 0) swing[bone.Key] = math.mul(math.inverse(bone.Value.Rotation), scene.GetOutputLocal(node).Rotation);
+        }
+    }
+
+    public void Dispose()
+    {
+        pause.Dispose();
+        scene.Dispose();
+    }
+}
+```
+
+- **輸入：** 每一幀都要給動畫的姿勢，不能給上一幀的結果。取樣 clip 之前，先把所有骨頭放回靜止姿勢，clip 裡沒有的骨頭也要。不然 `Restore` 之後的幀會是錯的。
+- **別處來的姿勢：** 用 `description.SetInput`，不要用 `scene.SetInputLocal`。用後者時，上面沒有 Animator 的鏈，第一根骨頭會留在原地。`Simulation.Nodes` 裡 `WorldInput` 為 true 的節點要用 `scene.SetInputWorld`，例如給它 `WorldPose.FromMatrix(obj.localToWorldMatrix, obj.rotation)`。
+- **節點的編號：** `Nodes[i]` 就是 `SimScene` 的節點 `i`，所以只有數字的執行緒可以用 `i` 呼叫 `SetInput`、`SetInputWorld` 和 `GetOutputLocal`。有 Tip Offset 時，最後一根骨頭的尾端是 null，不用給輸入。`IndexOf` 找出物件的節點，`MovedNodes` 是鏈或 constraint 會動到的節點。
+- **靜止姿勢：** `Read` 和 `UpdateSettings` 用場景裡現在的姿勢。[預覽](preview.md)在跑時，先[暫停它](#暫停預覽)。角色被其他東西動過時，把之前的 local 姿勢傳給 `rest`。
+- **關掉的元件**也在描述裡，但不會動。所以要讀原本的角色，不要讀元件關著的複製品。
+- **全域 collider 和風：** 不在角色底下的全域 collider 要傳給 `globalColliders`。沒有呼叫 `SetWinds` 就沒有風。每一幀都要呼叫，在給完輸入之後、`Advance` 之前。
+- **和元件不同的設定：** 每次讀完元件都會呼叫 `adjust`，所以它在 `Simulation` 裡改的東西，`UpdateSettings` 之後也還在。它只能改設定。把每個 constraint 的 `Settings` 裡的 `SmoothingSeconds` 設成 0，而且沒有打開 Hold In World 時，constraint 不需要狀態：任何一幀都能直接算對。
+- **元件改了：** `UpdateSettings` 會套用新的設定。之前存的狀態是舊設定的動作，要丟掉。元件、骨頭、來源或 collider 不同，Tip Offset、Ignored、Branch Mode 或 Global 不同，或 Hierarchy 裡的順序不同時，它傳回 false，什麼都不改。這時要重新呼叫 `Read` 和 `CreateScene`。
+- **Bones Are Animated** 和 Play Mode 一樣：關著時，骨頭的動畫只有縮放有作用。
+- **很長的幀：** `Advance` 一次最多跑 0.1 秒。更長時分成幾次呼叫。
+- **瞬移**不會自動偵測。角色換到別處的那一幀，在 `Advance` 之前，對每條鏈呼叫 `scene.Block.BringChain(i)`，再呼叫 `scene.Block.IgnoreMovement()`。不然骨頭會甩得很遠。
+- **不包含的：** 專案設定的每秒步數、Pause When Invisible、Movement Base 和抓取。要用時設定 `scene.Block.StepRule`，並呼叫 `SetChainPaused`、`SetMovementBase` 和 `Grab`。
+- **執行緒：** `Read`、`UpdateSettings`、`ReadInputs`、`WriteOutputs`、`IndexOf` 和 `YaspWinds.Read` 只能在主執行緒使用。沒有 `useJobs` 時，其他的都可以在任何執行緒使用。別的執行緒在用這份描述時，不要呼叫 `UpdateSettings`，另外讀一份給那個執行緒用。
+
 ## 不用場景的模擬
 
 `SimScene` 用單純的數字跑同樣的模擬，不需要任何元件，例如在 Editor 裡烘焙動畫。它在 `YanK.Yasp.Core` 這個 namespace。assembly definition 要參照 `YanK.Yasp.Core` 和 `Unity.Mathematics`。
@@ -593,6 +753,7 @@ public sealed class Bake : IDisposable
 ```
 
 - **大小：** 在 `Advance` 之後、下一次輸入之前存。不然狀態還得保留新的輸入。`SizeInBytes` 告訴你它有多大。重複存進同一個 `SimState` 不會產生垃圾。
+- **`Restore` 之後的輸入：** 每一幀的輸入都要是動畫的姿勢，不能是上一幀的結果。`Restore` 之後，上一幀的結果會不一樣。
 - **設定**不在狀態裡。設定就是姿勢以外的所有東西，例如鏈的動作、權重、collider、哪些有啟用，還有靜止姿勢。先設定好再 restore。它們從下一幀開始生效。
 - **另一個 `SimScene`** 只要是用同一份描述建立的，就能從這個狀態接著跑。節點、鏈或 constraint 不同時，`Restore` 會丟出 `ArgumentException`，什麼都不改。
 - **Burst** 的捨入方式不同。要得到同樣的數字，兩邊都要用 Burst，或都不用。
