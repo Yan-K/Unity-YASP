@@ -17,7 +17,7 @@ namespace YanK.Yasp.Core
 
         // Before anything runs in a frame: puts the pose that the joints swing around into OutputLocal (chain.md, N6). Without
         // ChainMotion.BonesAreAnimated, whatever was animated is replaced by the rest pose, also where the root is (events.md, E3). Only
-        // what a constraint blends with the animation stays.
+        // what a constraint blends with the animation stays. An end without an object can't be animated, so it always gets its rest pose.
         // With it, a rotation that is nearly the one that the chain itself gave the joint in the last frame isn't an animation, and the
         // joint keeps the rotation that it had on its own then. Where a constraint is on, ConstraintSolver.StartPose has already taken
         // care of that.
@@ -35,7 +35,7 @@ namespace YanK.Yasp.Core
                     JointHistory history = data.History[i];
                     LocalPose own = data.InputLocal[node];
                     LocalPose start = data.OutputLocal[node];
-                    if (!record.BonesAreAnimated)
+                    if (!record.BonesAreAnimated || data.Nodes[node].Has(NodeFlags.Virtual))
                     {
                         PoseParts animated = data.Nodes[node].Blended | PoseParts.Scale;
                         own = data.RestLocal[node].With(own, animated);

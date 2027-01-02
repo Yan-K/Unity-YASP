@@ -184,6 +184,33 @@ namespace YanK.Yasp.Tests.Driver
             Assert.AreEqual(2 * kPart, Clock(character.Chain).Remainder, 1e-4f);
         }
 
+        // The end has no object, so its place only comes from the setting, also when the animated pose of the bones counts.
+        [Test]
+        public void ANewTipOffsetCountsAtOnce([Values] bool animated, [Values] bool resets)
+        {
+            Character character = NewCharacter(), other = NewCharacter();
+            foreach (Character each in new[] { character, other })
+            {
+                each.Chain.BonesAreAnimated = animated;
+                each.Chain.Gravity = 1f;
+            }
+            character.Chain.TipOffset = new Vector3(0f, 0.1f, 0f);
+            other.Chain.TipOffset = new Vector3(0.3f, 0f, 0f);
+            for (int i = 0; i < 10; i++) YaspSimulation.Simulate(kStep);
+            Assert.Greater(Quaternion.Angle(other.Hair[2].localRotation, character.Hair[2].localRotation), 1f, "The tip makes no difference.");
+            character.Chain.TipOffset = other.Chain.TipOffset;
+            if (resets)
+                foreach (Character each in new[] { character, other }) each.Chain.ResetMotion();
+            // Without a reset, the last bone first has to swing to where the other one is.
+            else
+                for (int i = 0; i < 1200; i++) YaspSimulation.Simulate(kStep);
+            for (int i = 0; i < 10; i++)
+            {
+                YaspSimulation.Simulate(kStep);
+                for (int bone = 0; bone < 3; bone++) AssertSame(other.Hair[bone].localRotation, character.Hair[bone].localRotation, $"Bone {bone}, step {i}.");
+            }
+        }
+
         // The same hair twice, and something changes in the middle of a swing.
         [TestCase("tip", 2)]
         [TestCase("ignored", 1)]

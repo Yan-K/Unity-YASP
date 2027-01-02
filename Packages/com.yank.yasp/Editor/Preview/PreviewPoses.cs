@@ -72,12 +72,14 @@ namespace YanK.Yasp.Editor
         public bool IsOn => _driver != null;
 
         // Whether another script has shown an animation in the meantime. Unity puts back everything else then and forgets that it was
-        // marked, so that the next poses would count as changes of the user, and become prefab overrides.
+        // marked, so that the next poses would count as changes of the user, and become prefab overrides. Another tool can also have
+        // ended the animation mode of this and started its own, and then the same marks can be there, but for that one.
         public bool LostMarks
         {
             get
             {
                 if (!IsOn) return false;
+                if (!AnimationMode.InAnimationMode(_driver)) return true;
                 foreach (Bone bone in _bones)
                 {
                     if (bone.Object == null) continue;

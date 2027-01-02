@@ -258,6 +258,22 @@ namespace YanK.Yasp.Editor.Tests.Preview
             Assert.AreEqual(Vector3.one, _hair[2].localPosition, "It isn't part of the preview any more.");
         }
 
+        // No object is at the end of the chain, so its place can't come from the animated pose.
+        [Test]
+        public void ANewTipOffsetCountsWithoutARestart([Values] bool animated)
+        {
+            _chain.BonesAreAnimated = animated;
+            _chain.TipOffset = new Vector3(0f, 0.1f, 0f);
+            Show();
+            _chain.TipOffset = new Vector3(0.3f, 0f, 0f);
+            PlayFrames(1200);
+            quaternion changed = PreviewPoses.Read(_hair[2]).Rotation;
+            Preview.Restart();
+            PlayFrames(1200);
+            Assert.Less(math.distance(PreviewPoses.Read(_hair[2]).Rotation.value, changed.value), 1e-3f);
+            Assert.Greater(math.distance(_original[2].Rotation.value, changed.value), 0.1f, "It hangs down in any direction.");
+        }
+
         // For saving, and for buttons that read poses.
         [Test]
         public void PutBackIsOnlyForAMoment()
@@ -420,6 +436,43 @@ namespace YanK.Yasp.Editor.Tests.Preview
             Preview.Stop();
             AssertOriginal(_hair);
             Assert.IsFalse(AnimationMode.InAnimationMode());
+        }
+
+        // Some tools end every other preview before they start their own. What they mark isn't marked for this one, also if it has the same
+        // bones.
+        [Test]
+        public void EndsWhenAnotherPreviewTakesOverItsBones()
+        {
+            Show();
+            foreach (AnimationModeDriver other in Resources.FindObjectsOfTypeAll<AnimationModeDriver>())
+                if (AnimationMode.InAnimationMode(other)) AnimationMode.StopAnimationMode(other);
+            var driver = Track(ScriptableObject.CreateInstance<AnimationModeDriver>());
+            AnimationMode.StartAnimationMode(driver);
+            try
+            {
+                Assert.IsTrue(AnimationMode.InAnimationMode(driver));
+                AnimationMode.BeginSampling();
+                foreach (Transform bone in _hair)
+                {
+                    foreach (string path in new[] { "m_LocalPosition.x", "m_LocalRotation.x", "m_LocalScale.x" })
+                    {
+                        using var serialized = new SerializedObject(bone);
+                        string value = serialized.FindProperty(path).floatValue.ToString("G9", System.Globalization.CultureInfo.InvariantCulture);
+                        AnimationMode.AddPropertyModification(EditorCurveBinding.FloatCurve("", typeof(Transform), path),
+                            new PropertyModification { target = bone, propertyPath = path, value = value }, false);
+                    }
+                }
+                AnimationMode.EndSampling();
+                Preview.Advance(kFrame);
+                Assert.IsFalse(Preview.IsOn);
+                Assert.IsTrue(AnimationMode.InAnimationMode(driver));
+                AssertOriginal(_hair);
+            }
+            finally
+            {
+                AnimationMode.StopAnimationMode(driver);
+            }
+            AssertOriginal(_hair);
         }
 
         // What the button of YASP Manager says instead. The Animation window doesn't change whether there is something to show, so the

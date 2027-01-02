@@ -207,6 +207,34 @@ namespace YanK.Yasp.Editor.Tests
             Assert.Throws<ArgumentOutOfRangeException>(() => scene.Advance(float.NaN));
         }
 
+        // An end without an object has no input of its own, also when the input of the bones counts.
+        [Test]
+        public void TheEndGoesWhereItsRestPoseIs([Values] RunMode mode, [Values] bool animated)
+        {
+            const int kBones = 2, kTip = kBones + 1;
+            SimDescription Describe(float3 tip)
+            {
+                SimDescription description = ChainScene.Line(kBones, new JointSettings { ReturnStrength = 0.2f, Gravity = 1f });
+                description.Chains[0].Motion.BonesAreAnimated = animated;
+                description.Nodes[kTip].Virtual = true;
+                description.Nodes[kTip].Rest = new LocalPose(tip, quaternion.identity, 1f);
+                return description;
+            }
+            var tip = new float3(0f, 0f, 0.3f);
+            using var changed = new ChainScene(Describe(new float3(0.1f, 0f, 0f)), mode);
+            using var expected = new ChainScene(Describe(tip), mode);
+            changed.Frames(5, ChainScene.kStep, LocalPose.Identity);
+            changed.Scene.Block.SetRestLocal(changed.Scene.Block.NodeIndex(kTip), new LocalPose(tip, quaternion.identity, 1f));
+            changed.Scene.Block.RestartChain(0);
+            for (int frame = 0; frame < 20; frame++)
+            {
+                changed.Frame(ChainScene.kStep, LocalPose.Identity);
+                expected.Frame(ChainScene.kStep, LocalPose.Identity);
+                for (int node = 0; node <= kTip; node++)
+                    Assert.Less(math.distance(expected.Position(node), changed.Position(node)), 1e-5f, $"Frame {frame}, node {node}");
+            }
+        }
+
         [Test]
         public void EmptySceneRuns([Values] RunMode mode)
         {
