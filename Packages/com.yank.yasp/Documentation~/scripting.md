@@ -496,6 +496,35 @@ public class SlowMotion : MonoBehaviour
 }
 ```
 
+## Pause the preview
+
+If an editor tool moves the same objects as the [preview](preview.md), each overwrites the poses of the other. `YaspPreview` pauses the preview meanwhile. It is in the namespace `YanK.Yasp.Editor`. An assembly definition needs a reference to `YanK.Yasp.Editor`.
+
+This window pauses it as long as it is open:
+
+```csharp
+using System;
+using UnityEditor;
+using YanK.Yasp.Editor;
+
+public class PoseTool : EditorWindow
+{
+    private IDisposable pause;
+
+    [MenuItem("Tools/Pose Tool")]
+    private static void Open() => GetWindow<PoseTool>("Pose Tool");
+
+    private void OnEnable() => pause = YaspPreview.Pause("Pose Tool");
+
+    private void OnDisable() => pause.Dispose();
+}
+```
+
+- **Pausing:** `Pause` gives the scene its own poses back and leaves `AnimationMode` before it returns. The user sees the name that you pass. With an object of a character as the second argument, only that character is paused.
+- **Going on:** The preview goes on after every pause is disposed. Disposing one twice does nothing. When Unity loads the scripts again, all pauses end, so ask again in `OnEnable`.
+- **Preview button:** The user can start a preview all the same. `Changed` is called then, and `IsRunning` is true.
+- **State:** `IsOn` tells whether there is a preview, also a paused one, `IsRunning` whether it moves objects now, and `Root` which object at the top of the scene it is for. `Stop` ends it.
+
 ## Data from a newer version
 
 If a newer version of YASP saved a component, it does nothing, and setting a property throws an `InvalidOperationException`. `IsFromNewerVersion` tells you that. Update YASP to use it.

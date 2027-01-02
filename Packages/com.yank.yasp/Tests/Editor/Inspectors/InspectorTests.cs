@@ -584,6 +584,39 @@ namespace YanK.Yasp.Editor.Tests.Inspectors
             Assert.AreEqual(Visibility.Hidden, hints.Line.style.visibility.value);
         }
 
+        // Before the problems, also when setup hints are switched off. The line already says all of it, so without a problem it doesn't open.
+        [Test]
+        public void APauseOfThePreviewComesBeforeTheHints([Values] bool hasProblem, [Values] bool showsHints)
+        {
+            YaspChain chain = NewLine(New("Character"), "A", "B")[0].gameObject.AddComponent<YaspChain>();
+            chain.Colliders = new[] { NewComponent<YaspCollider>("Head") };
+            chain.Radius = hasProblem ? 0f : 0.1f;
+            UserOptions.ShowSetupHints = showsHints;
+            hasProblem &= showsHints;
+            var hints = Open(chain).Q<SetupHints>();
+            string[] before = hints.Texts.ToArray();
+            Assert.AreEqual(hasProblem ? 1 : 0, before.Length);
+            string text = UiText.PreviewPausedBy("Pose Tool");
+            using (YaspPreview.Pause("Pose Tool"))
+            {
+                hints.Check();
+                Assert.AreEqual(text, hints.ShortText);
+                CollectionAssert.AreEqual(new[] { text }.Concat(before), hints.Texts);
+                Assert.AreEqual(hasProblem ? "+1" : "", hints.MoreText);
+                Assert.AreEqual(string.Join("\n", hints.Texts), hints.Line.tooltip);
+                Assert.AreEqual(Visibility.Visible, hints.Line.style.visibility.value);
+                hints.IsOpen = true;
+                Assert.AreEqual(hasProblem, hints.IsOpen);
+                // An Inspector that is opened meanwhile.
+                Assert.AreEqual(text, Open(chain).Q<SetupHints>().ShortText);
+            }
+            hints.Check();
+            CollectionAssert.AreEqual(before, hints.Texts);
+            Assert.AreEqual(hasProblem, hints.IsOpen);
+
+            using (YaspPreview.Pause("Pose Tool", New("Other"))) CollectionAssert.AreEqual(before, Hints(Open(chain)));
+        }
+
         // Each hint has a few words for the top row, which say what is wrong. The whole text also says what to do.
         [Test]
         public void EveryHintHasAShortText()

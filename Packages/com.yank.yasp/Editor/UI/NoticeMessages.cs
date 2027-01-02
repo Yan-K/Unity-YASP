@@ -19,7 +19,10 @@ namespace YanK.Yasp.Editor
 
         public bool IsProblem;
 
-        // About what is selected now. Shown before the others, which come back when this one is gone.
+        // With ⚠ before the text. Hints always have it.
+        public bool HasIcon;
+
+        // About what is selected now, or as important. Shown before the others, which come back when this one is gone.
         public bool IsAboutSelection;
 
         // The text of its button, null for none, and what the button does after it has closed the notice.

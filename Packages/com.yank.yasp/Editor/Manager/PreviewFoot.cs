@@ -14,7 +14,8 @@ namespace YanK.Yasp.Editor
     //
     // A preview started here goes on while something else is selected, and stops when the window closes or a root object with another
     // top object is chosen. Play Mode stops it like every preview. Speed and Test Motion are for the preview of the root object of the
-    // window, also one that was started elsewhere, as long as the window is open.
+    // window, also one that was started elsewhere, as long as the window is open. While another tool has paused it, the notice of the
+    // window says so, and Preview starts it again.
     internal sealed class PreviewFoot : VisualElement
     {
         public const float kMostSpeed = 2f;
@@ -154,11 +155,11 @@ namespace YanK.Yasp.Editor
             StopListening();
         }
 
-        // What Preview does: starts the preview of the root object, or stops the one that runs for it.
+        // What Preview does: starts the preview of the root object, also when it is paused, or stops the one that runs for it.
         internal void SwitchPreview()
         {
             CharacterPreview preview = CharacterPreview.instance;
-            if (ShowsRootObject) preview.Stop();
+            if (ShowsRootObject && preview.IsRunning) preview.Stop();
             else
             {
                 preview.Show(Top);
@@ -305,7 +306,7 @@ namespace YanK.Yasp.Editor
 
         private void ShowState()
         {
-            bool isShown = ShowsRootObject;
+            bool isShown = ShowsRootObject && CharacterPreview.instance.IsRunning;
             PreviewObstacle obstacle = isShown ? PreviewObstacle.None : CharacterPreview.FindObstacle(Top);
             bool canShow = obstacle == PreviewObstacle.None;
             YaspUI.SetOn(_preview, isShown);
@@ -322,6 +323,11 @@ namespace YanK.Yasp.Editor
             _controller.SetValueWithoutNotify(_chosen);
             YaspUI.Show(_controller, PreviewOptions.Motion == TestMotionKind.AnimatorController);
             _display.SetValueWithoutNotify(UserOptions.SceneDisplay);
+
+            bool canMove = canShow || obstacle == PreviewObstacle.OtherPreview;
+            string pausedBy = canMove ? YaspPreview.PausedBy(Top) : null;
+            if (pausedBy == null) Window.Notice.Hush(this);
+            else Window.Notice.Say(new NoticeMessage { Owner = this, Text = UiText.PreviewPausedBy(pausedBy), IsProblem = true, HasIcon = true, IsAboutSelection = true });
         }
 
         // Only once, however often the window is built or shown.
@@ -330,6 +336,7 @@ namespace YanK.Yasp.Editor
             if (_isListening) return;
             _isListening = true;
             CharacterPreview.instance.Changed += OnPreviewChanged;
+            YaspPreview.RequestsChanged += ShowState;
             ToolManager.activeToolChanged += ShowState;
             EditorApplication.playModeStateChanged += OnPlayModeChanged;
         }
@@ -339,6 +346,7 @@ namespace YanK.Yasp.Editor
             if (!_isListening) return;
             _isListening = false;
             CharacterPreview.instance.Changed -= OnPreviewChanged;
+            YaspPreview.RequestsChanged -= ShowState;
             ToolManager.activeToolChanged -= ShowState;
             EditorApplication.playModeStateChanged -= OnPlayModeChanged;
         }

@@ -180,6 +180,41 @@ namespace YanK.Yasp.Editor.Tests.Manager
             AssertStays(fields, below.contentContainer);
         }
 
+        // Another tool has paused the preview: the line at the bottom of the tab says so as long as it lasts, also when the user starts the
+        // preview all the same. A long name is cut off with "…", and the mouse on it shows all of it.
+        [UnityTest]
+        public IEnumerator PausedLooks([Values("Paused", "Paused running", "Paused long name")] string name, [Values(340, 450)] int width)
+        {
+            if (Application.isBatchMode) Assert.Ignore("Needs a screen.");
+            bool runs = name == "Paused running";
+            string tool = name == "Paused long name" ? "Animation and Pose Tool for Characters" : "Pose Tool";
+            Transform root = CreateWithLists(out _);
+            OpenWindow(width);
+            _window.SetRootObject(root);
+            _window.ShowPage<ConstraintsPage>();
+            PreviewFoot foot = _window.Preview;
+            YaspNotice notice = _window.Notice;
+            yield return Settle();
+            Rect place = foot.worldBound;
+            string before = notice.Text;
+            using (YaspPreview.Pause(tool))
+            {
+                if (runs) foot.SwitchPreview();
+                yield return Settle();
+                Assert.AreEqual(UiText.PreviewPausedBy(tool), notice.Text);
+                Assert.AreEqual(notice.Text, notice.Q(className: "yasp-notice__say").tooltip);
+                Assert.IsTrue(IsShown(notice.Q(className: "yasp-notice__say").Q<YaspIcon>()));
+                Assert.AreEqual(runs, YaspPreview.IsRunning);
+                Assert.AreEqual(runs, YaspUI.IsOn(foot.PreviewButton));
+                AssertStays(place, foot);
+                SavePicture(_window, $"{name} {width}{Theme}.png");
+                Assert.IsEmpty(string.Join("\n", Problems(_window.rootVisualElement)));
+            }
+            yield return Settle();
+            Assert.AreEqual(before, notice.Text);
+            AssertStays(place, foot);
+        }
+
         private static void AssertStays(Rect before, VisualElement element)
         {
             Rect now = element.worldBound;

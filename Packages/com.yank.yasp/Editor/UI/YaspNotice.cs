@@ -158,7 +158,7 @@ namespace YanK.Yasp.Editor
                 bool hasHints = shown.Hints != null;
                 EnableInClassList("yasp-notice--problem", shown.IsProblem);
                 EnableInClassList("yasp-notice--hints", hasHints);
-                YaspUI.Show(_warning, hasHints);
+                YaspUI.Show(_warning, hasHints || shown.HasIcon);
                 _text.text = shown.Text;
                 _say.tooltip = shown.Tooltip ?? shown.Text;
                 _more.text = $"+{shown.More}";

@@ -24,7 +24,8 @@ namespace YanK.Yasp.Editor
     }
 
     // Simulates one character in the Scene view without Play Mode, until it isn't selected any more, unless something keeps it.
-    // Nothing of it stays in the scene, and nothing runs or listens while it is off. A test motion can move the character in it.
+    // Nothing of it stays in the scene, and nothing runs or listens while it is off. A test motion can move the character in it. Other
+    // tools can pause it: see YaspPreview.
     internal sealed class CharacterPreview : ScriptableSingleton<CharacterPreview>
     {
         private readonly StrayPoses _stray = new StrayPoses();
@@ -42,10 +43,16 @@ namespace YanK.Yasp.Editor
         private double _time;
         private bool _needsBuild;
 
-        // It was started or stopped.
+        // It was started, stopped or paused, or goes on after a pause.
         public event Action Changed;
 
+        // Also while it is paused.
         public bool IsOn => _simulation != null;
+
+        // The scene has its own poses until it goes on.
+        public bool IsPaused { get; private set; }
+
+        public bool IsRunning => IsOn && !IsPaused;
 
         // How fast it runs: 1 is as fast as time passes, 0 stands still. 1 again for every new preview.
         public float Speed
@@ -60,8 +67,8 @@ namespace YanK.Yasp.Editor
         // The object at the top of the scene that everything is simulated below.
         public Transform Root { get; private set; }
 
-        // For grabbing chains of the preview. Null while it is off.
-        public Hands Hands => _simulation?.Hands;
+        // For grabbing chains of the preview. Null while it is off or paused.
+        public Hands Hands => IsPaused ? null : _simulation?.Hands;
 
         // Counts the previews that were started, so that whoever started one can tell whether it is still that one.
         public int Session { get; private set; }
@@ -77,7 +84,7 @@ namespace YanK.Yasp.Editor
             if (EditorUtility.IsPersistent(root)) return PreviewObstacle.NotInScene;
             if (root.GetComponentInChildren<YaspChain>(true) == null && root.GetComponentInChildren<YaspConstraint>(true) == null)
                 return PreviewObstacle.NothingToPreview;
-            return !instance.IsOn && AnimationMode.InAnimationMode() ? PreviewObstacle.OtherPreview : PreviewObstacle.None;
+            return !instance.IsRunning && AnimationMode.InAnimationMode() ? PreviewObstacle.OtherPreview : PreviewObstacle.None;
         }
 
         // Whether there is something to simulate, also while the Animation window or Timeline shows something.
@@ -87,20 +94,40 @@ namespace YanK.Yasp.Editor
             return obstacle == PreviewObstacle.None || obstacle == PreviewObstacle.OtherPreview;
         }
 
-        // Nothing happens if the Animation window or Timeline is already showing something, as that could be a recording.
+        // Nothing happens if the Animation window or Timeline is already showing something, as that could be a recording. Also runs while
+        // another tool has paused the previews of this character, as only the user starts one then.
         public void Show(Transform root)
         {
             Stop();
             _speed = 1f;
             if (root == null || EditorApplication.isPlayingOrWillChangePlaymode || AnimationMode.InAnimationMode()) return;
             Root = root;
+            YaspPreview.Overrule(root);
             _simulation = new PreviewSimulation(root);
             _poses = new PreviewPoses(root, _stray);
             _needsBuild = true;
             _time = EditorApplication.timeSinceStartup;
             Session++;
             Listen();
+            TellChanged();
+        }
+
+        // After another tool has paused the previews of a character, or has ended that.
+        internal void TakePauses()
+        {
+            bool isPaused = IsOn && YaspPreview.HasToWait(Root);
+            if (isPaused == IsPaused) return;
+            IsPaused = isPaused;
+            if (isPaused) PutBack();
+            _time = EditorApplication.timeSinceStartup;
+            Repaint();
+            TellChanged();
+        }
+
+        private void TellChanged()
+        {
             Changed?.Invoke();
+            YaspPreview.TellChanged();
         }
 
         // Selecting something else doesn't stop it until Release, also a preview that starts later. Nothing happens if it is already
@@ -168,6 +195,7 @@ namespace YanK.Yasp.Editor
             _speed = 1f;
             _settings = null;
             Root = null;
+            IsPaused = false;
             try
             {
                 poses.Leave();
@@ -178,7 +206,7 @@ namespace YanK.Yasp.Editor
                 motion?.Dispose();
             }
             Repaint();
-            Changed?.Invoke();
+            TellChanged();
         }
 
         // Gives the scene its own poses until the next frame of the preview. For whatever reads or saves the scene.
@@ -225,6 +253,9 @@ namespace YanK.Yasp.Editor
         // DeltaTime: the time that passed. Speed changes how much of it the preview runs.
         internal void Advance(float deltaTime)
         {
+            // Nothing tells when the character gets another parent.
+            TakePauses();
+            if (!IsRunning) return;
             deltaTime *= _speed;
             if (_poses.LostMarks) _poses.Leave();
             _poses.FixCopies();

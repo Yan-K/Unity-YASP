@@ -496,6 +496,35 @@ public class SlowMotion : MonoBehaviour
 }
 ```
 
+## プレビューを一時停止する
+
+エディターツールが[プレビュー](preview.md)と同じオブジェクトを動かすと、互いのポーズを上書きしてしまいます。その間は、`YaspPreview` でプレビューを一時停止できます。名前空間は `YanK.Yasp.Editor` です。アセンブリ定義には、`YanK.Yasp.Editor` への参照が必要です。
+
+次のウィンドウは、開いている間プレビューを一時停止します。
+
+```csharp
+using System;
+using UnityEditor;
+using YanK.Yasp.Editor;
+
+public class PoseTool : EditorWindow
+{
+    private IDisposable pause;
+
+    [MenuItem("Tools/Pose Tool")]
+    private static void Open() => GetWindow<PoseTool>("Pose Tool");
+
+    private void OnEnable() => pause = YaspPreview.Pause("Pose Tool");
+
+    private void OnDisable() => pause.Dispose();
+}
+```
+
+- **一時停止：** `Pause` から戻った時点で、シーンは元のポーズに戻り、`AnimationMode` も終了しています。渡した名前はユーザーに表示されます。2 番目の引数にキャラクターのオブジェクトをどれか渡すと、そのキャラクターだけを一時停止します。
+- **再開：** すべての一時停止を Dispose すると、プレビューが続きます。同じものを 2 回 Dispose しても何も起きません。Unity がスクリプトを読み込み直すと、すべての一時停止が終わるので、`OnEnable` でもう一度呼び出してください。
+- **Preview ボタン：** ユーザーは一時停止中でもプレビューを始められます。そのときは `Changed` が呼び出され、`IsRunning` が true になります。
+- **状態：** `IsOn` はプレビューがあるかどうか（一時停止中も含む）、`IsRunning` は今オブジェクトを動かしているかどうか、`Root` はシーンの最上位にあるどのオブジェクトのプレビューかを表します。`Stop` はプレビューを終わらせます。
+
 ## 新しいバージョンのデータ
 
 より新しいバージョンの YASP で保存されたコンポーネントは何も行わず、プロパティを設定すると `InvalidOperationException` がスローされます。これは `IsFromNewerVersion` で確認できます。使うには、YASP を更新してください。

@@ -15,12 +15,12 @@ namespace YanK.Yasp.Editor
         // Whether the preview that runs now was started here.
         public static bool IsOwn => s_Session != 0 && CharacterPreview.instance.IsOn && CharacterPreview.instance.Session == s_Session;
 
-        // Starts the preview of the character at root, unless a preview already runs, which the tool can use as it is. Returns whether
-        // it started.
+        // Starts the preview of the character at root, unless a preview already runs, which the tool can use as it is, or another tool has
+        // paused it. Returns whether it started.
         public static bool Start(Transform root)
         {
             CharacterPreview preview = CharacterPreview.instance;
-            if (preview.IsOn || !CharacterPreview.CanShow(root) || AnimationMode.InAnimationMode()) return false;
+            if (preview.IsOn || !CharacterPreview.CanShow(root) || AnimationMode.InAnimationMode() || YaspPreview.PausedBy(root) != null) return false;
             preview.Show(root);
             if (!preview.IsOn) return false;
             s_Session = preview.Session;

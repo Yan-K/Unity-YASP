@@ -496,6 +496,35 @@ public class SlowMotion : MonoBehaviour
 }
 ```
 
+## 暫停預覽
+
+Editor 工具和[預覽](preview.md)移動同樣的物件時，會互相蓋掉對方的姿勢。這時可以用 `YaspPreview` 暫停預覽。它在 `YanK.Yasp.Editor` 這個 namespace。assembly definition 要參照 `YanK.Yasp.Editor`。
+
+這個視窗開著時，預覽會暫停：
+
+```csharp
+using System;
+using UnityEditor;
+using YanK.Yasp.Editor;
+
+public class PoseTool : EditorWindow
+{
+    private IDisposable pause;
+
+    [MenuItem("Tools/Pose Tool")]
+    private static void Open() => GetWindow<PoseTool>("Pose Tool");
+
+    private void OnEnable() => pause = YaspPreview.Pause("Pose Tool");
+
+    private void OnDisable() => pause.Dispose();
+}
+```
+
+- **暫停：** `Pause` 回傳之前，場景已經回到自己的姿勢，`AnimationMode` 也已經放開。使用者會看到你傳入的名稱。第二個參數傳入角色的任一個物件，就只暫停那個角色。
+- **繼續：** 所有的暫停都 Dispose 之後，預覽才會繼續。同一個 Dispose 兩次沒有作用。Unity 重新載入腳本時，所有的暫停都會結束，所以要在 `OnEnable` 裡重新要求。
+- **Preview 按鈕：** 使用者還是可以開始預覽。這時會呼叫 `Changed`，`IsRunning` 是 true。
+- **狀態：** `IsOn` 是有沒有預覽，暫停中也算；`IsRunning` 是現在有沒有在移動物件；`Root` 是正在預覽場景頂端的哪個物件。`Stop` 會結束預覽。
+
 ## 新版本存的資料
 
 元件如果是較新版的 YASP 存的，它什麼都不會做，設定屬性會丟出 `InvalidOperationException`。可以用 `IsFromNewerVersion` 判斷。要使用它，請更新 YASP。

@@ -172,6 +172,83 @@ namespace YanK.Yasp.Editor.Tests.Manager
             AssertCanPreview();
         }
 
+        // ── Paused by another tool ──
+
+        // The notice says so on every tab until it is over, and Preview starts it all the same.
+        [Test]
+        public void APauseIsInTheNotice([Values] bool wasOn)
+        {
+            if (wasOn) Foot.SwitchPreview();
+            string text = UiText.PreviewPausedBy("Pose Tool");
+            using (YaspPreview.Pause("Pose Tool"))
+            {
+                Assert.AreEqual(text, _window.Notice.Text);
+                Assert.IsTrue(_window.Notice.IsProblem);
+                Assert.IsNull(_window.Notice.Action);
+                AssertCanPreview();
+                Assert.IsFalse(YaspUI.IsOn(Foot.PreviewButton));
+                Assert.IsFalse(Foot.RestartButton.enabledSelf);
+                _window.ShowPage<BodyPage>();
+                Assert.AreEqual(text, _window.Notice.Text);
+
+                Foot.SwitchPreview();
+                Assert.IsTrue(YaspPreview.IsRunning);
+                Assert.IsTrue(Foot.IsOwn);
+                Assert.IsTrue(YaspUI.IsOn(Foot.PreviewButton));
+                Assert.IsTrue(Foot.RestartButton.enabledSelf);
+                Assert.AreEqual(text, _window.Notice.Text);
+                Foot.SwitchPreview();
+                Assert.IsFalse(Preview.IsOn);
+                Assert.AreEqual(text, _window.Notice.Text);
+            }
+            Assert.AreNotEqual(text, _window.Notice.Text);
+        }
+
+        [Test]
+        public void OnlyAPauseOfTheRootObjectIsInTheNotice()
+        {
+            Transform other = NewCharacter("Other");
+            string text = UiText.PreviewPausedBy("Pose Tool");
+            using (YaspPreview.Pause("Pose Tool", other))
+            {
+                Assert.AreNotEqual(text, _window.Notice.Text);
+                _window.SetRootObject(other);
+                Assert.AreEqual(text, _window.Notice.Text);
+                _window.ClearRootObject();
+                Assert.AreNotEqual(text, _window.Notice.Text);
+            }
+        }
+
+        // The preview that goes on is still the one of the window, with its speed.
+        [Test]
+        public void ItGoesOnAsItWas()
+        {
+            Foot.SetSpeed(0.25f);
+            Foot.SwitchPreview();
+            int session = Preview.Session;
+            using (YaspPreview.Pause("Pose Tool")) Assert.IsFalse(YaspPreview.IsRunning);
+            Assert.IsTrue(YaspPreview.IsRunning);
+            Assert.AreEqual(session, Preview.Session);
+            Assert.IsTrue(Foot.IsOwn);
+            Assert.AreEqual(0.25f, Preview.Speed);
+            Assert.IsTrue(YaspUI.IsOn(Foot.PreviewButton));
+        }
+
+        [UnityTest]
+        public IEnumerator WhileItIsPausedGrabOnlyChoosesTheTool()
+        {
+            ToolOptions.AutoPreview = true;
+            Selection.activeGameObject = _character.gameObject;
+            yield return null;
+            using (YaspPreview.Pause("Pose Tool"))
+            {
+                Foot.SwitchGrab();
+                yield return null;
+                Assert.AreEqual(typeof(GrabTool), ToolManager.activeToolType);
+                Assert.IsFalse(YaspPreview.IsOn);
+            }
+        }
+
         // ── Restart ──
 
         [Test]

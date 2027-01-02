@@ -137,6 +137,55 @@ namespace YanK.Yasp.Editor.Tests.Inspectors
             }
         }
 
+        // Another tool has paused the preview. The top row says so at once and as long as it lasts, also when the user starts the preview all
+        // the same. No field moves. A long name is cut off with "…", and the mouse on it shows all of it. In the folder round10-<version>.
+        [UnityTest]
+        public IEnumerator PausedLooks(
+            [Values("Parent paused", "Parent paused running", "Parent paused long name", "Chain hints paused", "Chain hints paused open")] string name,
+            [Values(300, 450)] int width)
+        {
+            if (Application.isBatchMode) Assert.Ignore("Needs a screen.");
+            bool isOpen = name.EndsWith("open", StringComparison.Ordinal), runs = name.EndsWith("running", StringComparison.Ordinal);
+            string tool = name.EndsWith("long name", StringComparison.Ordinal) ? "Animation and Pose Tool for Characters" : "Pose Tool";
+            ScrollView scroll = Open(CreateRound4(name.StartsWith("Parent", StringComparison.Ordinal) ? "Parent options" : "Chain hints"), width);
+            VisualElement inspector = scroll.contentContainer[0];
+            foreach (Section section in inspector.Query<Section>().ToList()) section.SetValueWithoutNotify(true);
+            for (int i = 0; i < 20; i++) yield return null;
+            var hints = inspector.Q<SetupHints>();
+            VisualElement fields = hints.parent[hints.parent.IndexOf(hints) + 1];
+            Button preview = inspector.Q<PreviewButton>().Q<Button>();
+            Rect place = fields.worldBound;
+            string[] before = hints.Texts.ToArray();
+            try
+            {
+                using (YaspPreview.Pause(tool))
+                {
+                    if (runs) Click(preview);
+                    if (isOpen) Click(hints.Line);
+                    for (int i = 0; i < 20; i++) yield return null;
+                    _window.Repaint();
+                    for (int i = 0; i < 5; i++) yield return null;
+                    Assert.AreEqual(UiText.PreviewPausedBy(tool), hints.ShortText);
+                    StringAssert.StartsWith(hints.ShortText, hints.Line.tooltip);
+                    Assert.AreEqual(runs, YaspPreview.IsRunning);
+                    Assert.AreEqual(runs ? UiText.StopPreview : UiText.Preview, preview.text);
+                    Assert.IsTrue(preview.enabledSelf);
+                    Assert.AreEqual(isOpen, hints.IsOpen);
+                    if (!isOpen) Assert.AreEqual(place, fields.worldBound);
+                    string theme = EditorGUIUtility.isProSkin ? "dark" : "light";
+                    WindowPicture.Save(_window, Acceptance.AcceptanceTests.ResultsFolder("round10-" + Application.unityVersion), $"{name} {theme} {width}.png");
+                    Assert.IsEmpty(string.Join("\n", Problems(inspector)));
+                }
+                for (int i = 0; i < 5; i++) yield return null;
+                CollectionAssert.AreEqual(before, hints.Texts);
+                if (!isOpen) Assert.AreEqual(place, fields.worldBound);
+            }
+            finally
+            {
+                CharacterPreview.instance.Stop();
+            }
+        }
+
         // The buttons are always there and as high, and so is the title of Options.
         [UnityTest]
         public IEnumerator ActivatingMovesNoField()

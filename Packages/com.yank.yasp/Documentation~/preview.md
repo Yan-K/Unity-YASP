@@ -26,6 +26,8 @@ It also stops after an error. The Console says what went wrong.
 
 Saving doesn't stop it. The file gets the poses from before the preview.
 
+Other tools can [pause it](scripting.md#pause-the-preview) while they move the character themselves. The Inspector and YASP Manager then say `Preview paused by` with the name of the tool. Click **Preview** to start it all the same.
+
 While it runs:
 
 - You can't edit bones that are being simulated, the root of the chain included. They go back at once. Move the object above them, or the whole character.

@@ -65,6 +65,9 @@ namespace YanK.Yasp.Editor
         public const string PreviewTooltip = "Move this character without Play Mode, until it isn't selected any more. Nothing in the scene changes.";
         public const string PreviewBusyTooltip = "Stop the preview of the Animation window or Timeline first";
 
+        // Tool: the name that it gave itself.
+        public static string PreviewPausedBy(string tool) => $"Preview paused by {tool}";
+
         // Scene view
         public const string GrabChain = "Grab YASP Chain";
         public const string NothingToGrab =

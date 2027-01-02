@@ -10,7 +10,8 @@ namespace YanK.Yasp.Editor
     // The top row of an Inspector: one line about the problems of the setup, and buttons such as Preview at its end. The row is always
     // there and always as high, so that no field moves when a problem comes or goes while a value is changed. The line has the short
     // text of the first problem and how many more there are. The mouse on it shows all of them in full, and a click lists them below
-    // the row, with what can be clicked for them. Only that click moves the fields.
+    // the row, with what can be clicked for them. Only that click moves the fields. While another tool has paused the preview of the
+    // character, the line says so before all problems.
     internal sealed class SetupHints : VisualElement
     {
         // Looking at a whole character takes too long to do it all the time while a slider is moved.
@@ -24,7 +25,12 @@ namespace YanK.Yasp.Editor
         private readonly Label _short, _more;
         private readonly YaspIcon _opens, _closes;
         private readonly VisualElement _list;
+        private readonly PreviewButton _preview;
+        private readonly List<SetupHint> _found = new List<SetupHint>();
+
+        // Those that were found, after the one about the pause.
         private readonly List<SetupHint> _shown = new List<SetupHint>();
+        private string _pausedBy;
         private IVisualElementScheduledItem _check;
 
         // always: shown also when setup hints are switched off, such as that a newer version saved it. find: what is looked for again
@@ -55,6 +61,8 @@ namespace YanK.Yasp.Editor
             Add(_list);
             IsOpen = false;
 
+            _preview = buttons.OfType<PreviewButton>().FirstOrDefault();
+            if (_preview != null) _preview.Refreshed += ShowPause;
             Check();
             if (_find == null) return;
             RegisterCallback<AttachToPanelEvent>(_ => ObjectChangeEvents.changesPublished += CheckSoon);
@@ -88,14 +96,16 @@ namespace YanK.Yasp.Editor
 
         internal string MoreText => YaspUI.IsShown(_more) ? _more.text : "";
 
-        // Whether all hints are listed in full below the row. What a click on the line changes.
+        // Whether all hints are listed in full below the row. What a click on the line changes, but only if there are problems: the line
+        // already says everything about a pause.
         internal bool IsOpen
         {
             get => YaspUI.IsShown(_list);
             set
             {
+                value &= _found.Count > 0;
                 YaspUI.Show(_list, value);
-                YaspUI.Show(_opens, !value);
+                YaspUI.Show(_opens, !value && _found.Count > 0);
                 YaspUI.Show(_closes, value);
             }
         }
@@ -110,20 +120,35 @@ namespace YanK.Yasp.Editor
         // Looks again now, instead of a moment after a change.
         internal void Check()
         {
-            _shown.Clear();
-            _shown.AddRange(_always);
+            _found.Clear();
+            _found.AddRange(_always);
             if (_find != null && UserOptions.ShowSetupHints)
                 foreach (SetupHint hint in _find())
-                    if (_shown.All(other => other.Text != hint.Text)) _shown.Add(hint);
+                    if (_found.All(other => other.Text != hint.Text)) _found.Add(hint);
+            Show();
+        }
+
+        // Without looking at the character again, as a tool can pause the preview often.
+        private void ShowPause()
+        {
+            if (_preview.PausedBy != _pausedBy) Show();
+        }
+
+        private void Show()
+        {
+            _pausedBy = _preview?.PausedBy;
+            _shown.Clear();
+            if (_pausedBy != null) _shown.Add(new SetupHint(UiText.PreviewPausedBy(_pausedBy), null));
+            _shown.AddRange(_found);
 
             _list.Clear();
             bool hasAny = _shown.Count > 0;
             // Hidden, but still as high.
             YaspUI.Keep(_line, hasAny);
+            // It closes after the last problem, so that the next one doesn't push the fields down.
+            IsOpen &= _found.Count > 0;
             if (!hasAny)
             {
-                // The next hint shouldn't push the fields down.
-                IsOpen = false;
                 _line.tooltip = null;
                 return;
             }
