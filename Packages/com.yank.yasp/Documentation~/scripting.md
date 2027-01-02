@@ -548,6 +548,47 @@ public class PoseTool : EditorWindow
 - **Preview button:** The user can start a preview all the same. `Changed` is called then, and `IsRunning` is true.
 - **State:** `IsOn` tells whether there is a preview, also a paused one, `IsRunning` whether it moves objects now, and `Root` which object at the top of the scene it is for. `Stop` ends it.
 
+## Draw lines and handles on a copy
+
+If an editor tool shows a copy of a character, `YaspSceneView` draws the lines and handles of the character on that copy. It is in the namespace `YanK.Yasp.Editor`. An assembly definition needs a reference to `YanK.Yasp.Editor`.
+
+`DrawOn` in this window does that until the window is closed. The copy has the same objects in the same order:
+
+```csharp
+using System;
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEngine;
+using YanK.Yasp.Editor;
+
+public class StageTool : EditorWindow
+{
+    private readonly Dictionary<Transform, Transform> copies = new Dictionary<Transform, Transform>();
+    private IDisposable showing;
+
+    public void DrawOn(Transform character, Transform copy)
+    {
+        Transform[] from = character.GetComponentsInChildren<Transform>(true);
+        Transform[] to = copy.GetComponentsInChildren<Transform>(true);
+        copies.Clear();
+        for (int i = 0; i < from.Length; i++) copies.Add(from[i], to[i]);
+        showing?.Dispose();
+        showing = YaspSceneView.ShowAs(Find);
+    }
+
+    private Transform Find(Transform original) => copies.TryGetValue(original, out Transform copy) ? copy : null;
+
+    private void OnDisable() => showing?.Dispose();
+}
+```
+
+- **What is on the copy:** The lines and handles of chains, colliders, grabbers and winds, and the shapes of the Body tab. They use the position, rotation and scale of the copy. The lines and handles of constraints stay on the original.
+- **Settings:** They come from the components of the original. Dragging a handle on the copy changes them there.
+- **Answers:** `ShowAs` calls your method for each bone many times in every repaint, so look the copy up instead of searching for it. Give every object of the character a copy, or lines go from the copy to the original. With null, the object is drawn where it is. If the answers change, call `SceneView.RepaintAll`.
+- **Several tools:** The last one that called `ShowAs` is asked first, and after null the one before it. An exception counts as null, and only the first one of each tool goes to the Console.
+- **Ending:** Disposing the result ends it. When Unity loads the scripts again, it ends too, so call `ShowAs` again in `OnEnable`.
+- **Preview:** The [preview](preview.md) moves the original. To see that, return null while `YaspPreview.IsRunning` is true.
+
 ## Data from a newer version
 
 If a newer version of YASP saved a component, it does nothing, and setting a property throws an `InvalidOperationException`. `IsFromNewerVersion` tells you that. Update YASP to use it.

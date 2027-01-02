@@ -11,7 +11,7 @@ namespace YanK.Yasp.Editor
         // The radius is in meters in the world, so the scale doesn't count.
         public static void AddReach(LineBuffer lines, YaspGrabber grabber, in Viewpoint view)
         {
-            Transform transform = grabber.transform;
+            Transform transform = YaspSceneView.Shown(grabber.transform);
             WindPainter.AddSphere(lines, transform.position, transform.rotation, grabber.Radius, view);
         }
     }

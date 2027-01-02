@@ -109,7 +109,7 @@ namespace YanK.Yasp.Editor
         public int Parent(int index) => _parents[index];
 
         // How much larger the bone is than the radius of the setting (collision.md, C4).
-        public float Scale(int index) => math.cmax(math.abs(_bones[index].lossyScale));
+        public float Scale(int index) => math.cmax(math.abs(YaspSceneView.Shown(_bones[index]).lossyScale));
 
         // The one whose bone ends here. For the root, itself.
         public int BoneTo(int index) => Math.Max(_parents[index], 0);
@@ -159,16 +159,16 @@ namespace YanK.Yasp.Editor
         public void ReadPositions()
         {
             for (int i = 0; i < Count; i++)
-                _positions[i] = IsTip(i) ? _bones[_parents[i]].TransformPoint(_chain.TipOffset) : _bones[i].position;
+                _positions[i] = IsTip(i) ? YaspSceneView.Shown(_bones[_parents[i]]).TransformPoint(_chain.TipOffset) : YaspSceneView.Shown(_bones[i]).position;
         }
 
-        // Where the bone would be in its rest pose, below its parent as it is now. Outside of Play Mode only the preview moves the
+        // Where the bone would be in its rest pose, below its parent as it is shown now. Outside of Play Mode only the preview moves the
         // bones away from it, and the user can change it. The driver has to hand its rest poses to ChainShapes, or this takes the
         // pose that the bones had when they were drawn first.
         public LocalPose RestPose(int index, out WorldPose parent)
         {
             Transform bone = _bones[index];
-            parent = bone.parent == null ? WorldPose.Identity : WorldPose.FromMatrix(bone.parent.localToWorldMatrix, bone.parent.rotation);
+            parent = bone.parent == null ? WorldPose.Identity : PlacedFrame.Pose(YaspSceneView.Shown(bone.parent));
             return Application.isPlaying ? _rest[index] : CharacterPreview.instance.ReadOriginal(bone);
         }
     }

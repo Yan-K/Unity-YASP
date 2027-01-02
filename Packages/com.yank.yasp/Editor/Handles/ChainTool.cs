@@ -63,7 +63,7 @@ namespace YanK.Yasp.Editor
 
         private static void DragTip(YaspChain chain, Transform bone)
         {
-            var frame = new PlacedFrame(bone, chain.TipOffset, Vector3.zero);
+            var frame = new PlacedFrame(YaspSceneView.Shown(bone), chain.TipOffset, Vector3.zero);
             Vector3 tip = chain.TipOffset;
             if (frame.IsUsable && DragPosition(frame, ref tip)) Write(chain, "tipOffset", tip);
         }

@@ -8,7 +8,7 @@ namespace YanK.Yasp.Editor
         public static void AddShape(LineBuffer lines, Transform bone, in BodyShape shape, in Viewpoint view)
         {
             if (bone == null || !shape.IsValid) return;
-            var frame = new PlacedFrame(bone, shape.Position, shape.RotationDegrees);
+            var frame = new PlacedFrame(YaspSceneView.Shown(bone), shape.Position, shape.RotationDegrees);
             Vector3 x = frame.Rotation * Vector3.right, y = frame.Rotation * Vector3.up, z = frame.Rotation * Vector3.forward;
             float radius = shape.Radius * frame.Scale;
             float half = shape.Shape == ColliderShape.Capsule ? Mathf.Max(0f, shape.Height / 2f - shape.Radius) * frame.Scale : 0f;

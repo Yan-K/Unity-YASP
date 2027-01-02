@@ -12,13 +12,14 @@ namespace YanK.Yasp.Editor
         private const float kHeadPoints = 10f;
         private const float kTickPoints = 8f;
 
-        public static PlacedFrame FrameOf(YaspCollider collider) => new PlacedFrame(collider.Subject, collider.Position, collider.RotationDegrees);
+        public static PlacedFrame FrameOf(YaspCollider collider) =>
+            new PlacedFrame(YaspSceneView.Shown(collider.Subject), collider.Position, collider.RotationDegrees);
 
         public static void AddOutline(LineBuffer lines, YaspCollider collider, in Viewpoint view)
         {
             PlacedFrame frame = FrameOf(collider);
             Vector3 x = frame.Rotation * Vector3.right, y = frame.Rotation * Vector3.up, z = frame.Rotation * Vector3.forward;
-            PlacedCollider placed = ChainCollision.Place(SceneDescriptionBuilder.ReadCollider(collider), PlacedFrame.Pose(collider.Subject));
+            PlacedCollider placed = ChainCollision.Place(SceneDescriptionBuilder.ReadCollider(collider), PlacedFrame.Pose(YaspSceneView.Shown(collider.Subject)));
             float radius = placed.Radius;
             switch (collider.Shape)
             {

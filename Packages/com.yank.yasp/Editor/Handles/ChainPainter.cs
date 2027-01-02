@@ -25,8 +25,8 @@ namespace YanK.Yasp.Editor
         {
             foreach (Transform excluded in shape.Excluded)
             {
-                Vector3 position = excluded.position;
-                lines.AddDashes(excluded.parent.position, position, kDashPoints * view.PointSize(position));
+                Vector3 position = YaspSceneView.Shown(excluded).position;
+                lines.AddDashes(YaspSceneView.Shown(excluded.parent).position, position, kDashPoints * view.PointSize(position));
                 Marks.AddCross(lines, position, kExcludedPoints, view);
             }
         }

@@ -105,6 +105,25 @@ namespace YanK.Yasp.Editor.Tests.Manager
             AssertSame(before, after);
         }
 
+        // What is measured gets saved, so another tool that shows the character as something else makes no difference.
+        [Test]
+        public void StandInsAreNotMeasured()
+        {
+            BuildCharacter();
+            SkinSample skin = Skin();
+            BodyShape[] before = BodyMeasure.Measure(Bones(), new[] { skin });
+            float height = BodyMeasure.HeightOf(Bones());
+            Transform standIn = New("Stand-in");
+            standIn.localPosition = new Vector3(3f, 2f, 1f);
+            standIn.localRotation = quaternion.RotateX(1f);
+            standIn.localScale = Vector3.one * 3f;
+            using (YaspSceneView.ShowAs(_ => standIn))
+            {
+                CollectionAssert.AreEqual(before, BodyMeasure.Measure(Bones(), new[] { skin }));
+                Assert.AreEqual(height, BodyMeasure.HeightOf(Bones()));
+            }
+        }
+
         // The places of the bones are the same, but their axes point anywhere.
         [Test]
         public void TheAxesOfTheBonesChangeNothing()

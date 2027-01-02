@@ -35,7 +35,7 @@ namespace YanK.Yasp.Editor
 
         public static WindSign FindSign(YaspWind wind, in Viewpoint view)
         {
-            Transform transform = wind.transform;
+            Transform transform = YaspSceneView.Shown(wind.transform);
             Vector3 center = transform.position;
             Vector3 forward = transform.rotation * Vector3.forward;
             Vector3 toward = view.TowardCamera(center);
@@ -86,7 +86,7 @@ namespace YanK.Yasp.Editor
 
         public static void AddRange(LineBuffer lines, YaspWind wind, in Viewpoint view)
         {
-            Transform transform = wind.transform;
+            Transform transform = YaspSceneView.Shown(wind.transform);
             AddSphere(lines, transform.position, transform.rotation, wind.Range, view);
         }
 

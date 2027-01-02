@@ -8,7 +8,9 @@ using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.EditorTools;
 using UnityEditor.Overlays;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 using YanK.Yasp.Editor.Tests.Components;
@@ -42,6 +44,8 @@ namespace YanK.Yasp.Editor.Tests.SceneHandles
         private int _repaints;
         private Vector2 _mouseOffset;
         private Action _putOverlayBack;
+        private Scene _stage;
+        private IDisposable _showing;
 
         [SetUp]
         public void Remember()
@@ -72,6 +76,13 @@ namespace YanK.Yasp.Editor.Tests.SceneHandles
             Tools.pivotRotation = _pivotRotation;
             _putOverlayBack?.Invoke();
             _putOverlayBack = null;
+            _showing?.Dispose();
+            _showing = null;
+            if (_stage.IsValid())
+            {
+                DestroyObjects();
+                EditorSceneManager.ClosePreviewScene(_stage);
+            }
             if (_scene != null) _scene.Close();
         }
 
@@ -155,6 +166,81 @@ namespace YanK.Yasp.Editor.Tests.SceneHandles
             Assert.AreEqual(0f, constraint.RotationOffsetDegrees.z);
             Undo.PerformUndo();
             Assert.AreEqual(Vector3.zero, constraint.RotationOffsetDegrees);
+        }
+
+        // Another tool shows the character somewhere else: everything is there then, and nothing where the character itself is. The Scene view
+        // repaints by itself when that starts and ends.
+        [UnityTest]
+        public IEnumerator LinesAreWhereAnotherToolShowsTheCharacter()
+        {
+            if (Application.isBatchMode) Assert.Ignore("Needs a screen.");
+            OpenScene(0.12f);
+            UserOptions.SceneDisplay = SceneDisplay.Selected;
+            YaspChain chain = Chain(new Vector3(-0.8f, 0.5f, 0f), 4, 0.3f, LimitMode.None);
+            Transform[] bones = chain.GetComponentsInChildren<Transform>();
+            yield return Select(new Component[] { chain }, typeof(EditTool));
+            yield return Repaint();
+            Transform standIn = NewStandIn(chain.transform.root, out Func<Transform, Transform> find);
+            standIn.position = new Vector3(1.6f, 0f, 0f);
+            Rect[] places = new Rect[2];
+            yield return FindOnScreen(bones.Select(bone => bone.position).ToArray(), points => places[0] = Around(points));
+            yield return FindOnScreen(bones.Select(bone => find(bone).position).ToArray(), points => places[1] = Around(points));
+            Assert.IsFalse(places[0].Overlaps(places[1]));
+
+            string before = SavePicture("Chain before it is shown elsewhere.png");
+            _showing = YaspSceneView.ShowAs(find);
+            yield return WaitForRepaint();
+            string elsewhere = SavePicture("Chain shown elsewhere.png");
+            _showing.Dispose();
+            yield return WaitForRepaint();
+            string after = SavePicture("Chain after it was shown elsewhere.png");
+            foreach ((string picture, int there, int empty) in new[] { (before, 0, 1), (elsewhere, 1, 0), (after, 0, 1) })
+            {
+                Assert.Greater(CountBonePixels(picture, InPicture(places[there])), 100, picture);
+                Assert.AreEqual(0, CountBonePixels(picture, InPicture(places[empty])), picture);
+            }
+        }
+
+        // The stand-in is turned and larger, so only numbers in its own space bring the handle to where the mouse is.
+        [UnityTest]
+        public IEnumerator DraggingWhereTheCharacterIsShownChangesTheOriginal([Values("position", "radius", "tip")] string handle)
+        {
+            if (Application.isBatchMode) Assert.Ignore("Needs a screen.");
+            OpenScene(0.3f);
+            UserOptions.SceneDisplay = SceneDisplay.Selected;
+            Tools.pivotRotation = PivotRotation.Global;
+            YaspChain chain = handle == "tip" ? Chain(Vector3.zero, 1, 0f, LimitMode.None) : null;
+            YaspCollider collider = handle == "tip" ? null : Collider(ColliderShape.Sphere, Vector3.zero);
+            if (collider != null) collider.transform.SetParent(New("Character"), true);
+            else chain.Radius = 0f;
+            Component component = collider != null ? (Component)collider : chain;
+            Transform obj = component.transform;
+            obj.root.position = new Vector3(-0.9f, 0f, 0f);
+            Transform standIn = NewStandIn(obj.root, out Func<Transform, Transform> find);
+            standIn.SetPositionAndRotation(new Vector3(0.5f, 0f, 0f), Quaternion.Euler(0f, 30f, 90f));
+            standIn.localScale = Vector3.one * 1.5f;
+            _showing = YaspSceneView.ShowAs(find);
+            yield return Select(new[] { component }, typeof(EditTool));
+            yield return Repaint();
+
+            Vector3 up = _scene.camera.transform.up;
+            Vector3 Handle() => collider == null ? find(obj).TransformPoint(chain.TipOffset)
+                : find(obj).TransformPoint(collider.Position) - (handle == "radius" ? up * (collider.Radius * 1.5f) : Vector3.zero);
+            Vector3 from = Handle(), place = obj.position, shown = find(obj).position;
+            string values = EditorJsonUtility.ToJson(component);
+            if (handle == "radius") yield return Drag((camera, size) => (from - up * (size * 0.12f), -up), shown);
+            else yield return Drag((camera, size) => (from + Vector3.right * (size * 0.7f), Vector3.right), from);
+            Vector3 to = Handle();
+            SavePicture($"Dragged {handle} where it is shown.png");
+
+            Assert.Less(Vector3.Angle(handle == "radius" ? -up : Vector3.right, to - from), 2f);
+            Vector2[] screen = null;
+            yield return FindOnScreen(new[] { from, to }, points => screen = points);
+            Assert.AreEqual(40f, Vector2.Distance(screen[0], screen[1]), 4f);
+            Assert.AreEqual(place, obj.position);
+            Assert.AreEqual(shown, find(obj).position);
+            Undo.PerformUndo();
+            Assert.AreEqual(values, EditorJsonUtility.ToJson(component));
         }
 
         // Grab YASP Chain reaches as far from a bone as YASP Mouse Grabber does. A click further away selects as usual.
@@ -314,6 +400,73 @@ namespace YanK.Yasp.Editor.Tests.SceneHandles
             SceneView.duringSceneGui -= Control;
             Assert.AreEqual(1, downs);
             Assert.AreEqual(distance < 5f ? 1 : 0, taken);
+        }
+
+        // A copy without components, hidden and in a scene of its own, like those of tools with a stage. Find gets what stands in for an object.
+        private Transform NewStandIn(Transform root, out Func<Transform, Transform> find)
+        {
+            GameObject copy = Track(Object.Instantiate(root.gameObject));
+            foreach (YaspComponent component in copy.GetComponentsInChildren<YaspComponent>(true)) Object.DestroyImmediate(component);
+            _stage = EditorSceneManager.NewPreviewScene();
+            SceneManager.MoveGameObjectToScene(copy, _stage);
+            Transform[] from = root.GetComponentsInChildren<Transform>(true), to = copy.GetComponentsInChildren<Transform>(true);
+            var standIns = new Dictionary<Transform, Transform>();
+            for (int i = 0; i < from.Length; i++)
+            {
+                to[i].gameObject.hideFlags = HideFlags.HideAndDontSave;
+                standIns.Add(from[i], to[i]);
+            }
+            find = obj => standIns.TryGetValue(obj, out Transform standIn) ? standIn : null;
+            return copy.transform;
+        }
+
+        // Where the handles see these places.
+        private IEnumerator FindOnScreen(Vector3[] places, Action<Vector2[]> found)
+        {
+            void Find(SceneView scene)
+            {
+                if (scene == _scene && Event.current.type == EventType.Repaint) found(places.Select(place => HandleUtility.WorldToGUIPoint(place)).ToArray());
+            }
+            SceneView.duringSceneGui += Find;
+            yield return Repaint();
+            SceneView.duringSceneGui -= Find;
+        }
+
+        private static Rect Around(Vector2[] points) => Rect.MinMaxRect(
+            points.Min(point => point.x) - 30f, points.Min(point => point.y) - 30f, points.Max(point => point.x) + 30f, points.Max(point => point.y) + 30f);
+
+        // Without asking for it.
+        private IEnumerator WaitForRepaint()
+        {
+            int before = _repaints;
+            for (int i = 0; i < kMaxFrames && _repaints == before; i++) yield return null;
+            Assert.Greater(_repaints, before, "The Scene view doesn't repaint by itself.");
+            yield return null;
+        }
+
+        // Those in the colour of bones, in a place in points from the top left of the picture. Not its faded lines.
+        private static int CountBonePixels(string picture, Rect place)
+        {
+            var texture = new Texture2D(2, 2);
+            try
+            {
+                Assert.IsTrue(texture.LoadImage(File.ReadAllBytes(picture)));
+                float scale = EditorGUIUtility.pixelsPerPoint;
+                int count = 0;
+                for (int y = Mathf.CeilToInt(place.yMin * scale); y < place.yMax * scale; y++)
+                {
+                    for (int x = Mathf.CeilToInt(place.xMin * scale); x < place.xMax * scale; x++)
+                    {
+                        Color color = texture.GetPixel(x, texture.height - 1 - y);
+                        if (color.r < 0.5f && color.g > 0.5f && color.b > 0.75f) count++;
+                    }
+                }
+                return count;
+            }
+            finally
+            {
+                Object.DestroyImmediate(texture);
+            }
         }
 
         // Find gets the camera and the size of a handle at this place, and says where to start and in which direction to go.

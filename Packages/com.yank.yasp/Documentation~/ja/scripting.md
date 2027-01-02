@@ -548,6 +548,47 @@ public class PoseTool : EditorWindow
 - **Preview ボタン：** ユーザーは一時停止中でもプレビューを始められます。そのときは `Changed` が呼び出され、`IsRunning` が true になります。
 - **状態：** `IsOn` はプレビューがあるかどうか（一時停止中も含む）、`IsRunning` は今オブジェクトを動かしているかどうか、`Root` はシーンの最上位にあるどのオブジェクトのプレビューかを表します。`Stop` はプレビューを終わらせます。
 
+## 線とハンドルをコピーの上に描画する
+
+エディターツールがキャラクターのコピーを表示するときは、`YaspSceneView` でキャラクターの線とハンドルをコピーの上に描画できます。名前空間は `YanK.Yasp.Editor` です。アセンブリ定義には、`YanK.Yasp.Editor` への参照が必要です。
+
+次のウィンドウの `DrawOn` は、ウィンドウを閉じるまでそうします。コピーには、同じオブジェクトが同じ順序で必要です。
+
+```csharp
+using System;
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEngine;
+using YanK.Yasp.Editor;
+
+public class StageTool : EditorWindow
+{
+    private readonly Dictionary<Transform, Transform> copies = new Dictionary<Transform, Transform>();
+    private IDisposable showing;
+
+    public void DrawOn(Transform character, Transform copy)
+    {
+        Transform[] from = character.GetComponentsInChildren<Transform>(true);
+        Transform[] to = copy.GetComponentsInChildren<Transform>(true);
+        copies.Clear();
+        for (int i = 0; i < from.Length; i++) copies.Add(from[i], to[i]);
+        showing?.Dispose();
+        showing = YaspSceneView.ShowAs(Find);
+    }
+
+    private Transform Find(Transform original) => copies.TryGetValue(original, out Transform copy) ? copy : null;
+
+    private void OnDisable() => showing?.Dispose();
+}
+```
+
+- **コピーの上に描画されるもの：** チェーン、コライダー、Grabber、風の線とハンドル、Body タブの形状です。コピーの位置、回転、スケールを使います。コンストレイントの線とハンドルは、元の位置に描画されます。
+- **設定：** 元のコンポーネントの設定を使います。コピーの上でハンドルをドラッグしても、変わるのは元のコンポーネントです。
+- **戻り値：** `ShowAs` は、再描画のたびにボーンごとに何度もメソッドを呼び出します。検索せずに、辞書などから取り出してください。キャラクターのすべてのオブジェクトにコピーが必要です。足りないと、線がコピーから元のキャラクターまで伸びます。null を返すと、そのオブジェクトは元の位置に描画されます。戻り値が変わるときは、`SceneView.RepaintAll` を呼び出してください。
+- **複数のツール：** 最後に `ShowAs` を呼び出したツールから順に使われ、null なら 1 つ前のツールに進みます。例外は null として扱われ、Console に表示されるのはツールごとに最初の 1 つだけです。
+- **終了：** 戻り値を Dispose すると終わります。Unity がスクリプトを読み込み直したときも終わるので、`OnEnable` でもう一度 `ShowAs` を呼び出してください。
+- **プレビュー：** [プレビュー](preview.md)が動かすのは元のキャラクターです。その動きを見るには、`YaspPreview.IsRunning` が true の間は null を返します。
+
 ## 新しいバージョンのデータ
 
 より新しいバージョンの YASP で保存されたコンポーネントは何も行わず、プロパティを設定すると `InvalidOperationException` がスローされます。これは `IsFromNewerVersion` で確認できます。使うには、YASP を更新してください。

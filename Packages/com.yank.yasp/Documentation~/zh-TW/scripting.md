@@ -548,6 +548,47 @@ public class PoseTool : EditorWindow
 - **Preview 按鈕：** 使用者還是可以開始預覽。這時會呼叫 `Changed`，`IsRunning` 是 true。
 - **狀態：** `IsOn` 是有沒有預覽，暫停中也算；`IsRunning` 是現在有沒有在移動物件；`Root` 是正在預覽場景頂端的哪個物件。`Stop` 會結束預覽。
 
+## 把線框和把手畫在複本上
+
+Editor 工具在別的地方顯示角色的複本時，可以用 `YaspSceneView` 把角色的線框和把手畫在複本上。它在 `YanK.Yasp.Editor` 這個 namespace。assembly definition 要參照 `YanK.Yasp.Editor`。
+
+這個視窗的 `DrawOn` 會這樣做，直到視窗關閉。複本要有同樣的物件，順序也一樣：
+
+```csharp
+using System;
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEngine;
+using YanK.Yasp.Editor;
+
+public class StageTool : EditorWindow
+{
+    private readonly Dictionary<Transform, Transform> copies = new Dictionary<Transform, Transform>();
+    private IDisposable showing;
+
+    public void DrawOn(Transform character, Transform copy)
+    {
+        Transform[] from = character.GetComponentsInChildren<Transform>(true);
+        Transform[] to = copy.GetComponentsInChildren<Transform>(true);
+        copies.Clear();
+        for (int i = 0; i < from.Length; i++) copies.Add(from[i], to[i]);
+        showing?.Dispose();
+        showing = YaspSceneView.ShowAs(Find);
+    }
+
+    private Transform Find(Transform original) => copies.TryGetValue(original, out Transform copy) ? copy : null;
+
+    private void OnDisable() => showing?.Dispose();
+}
+```
+
+- **畫在複本上的：** 鏈、collider、Grabber 和風的線框和把手，還有 Body 分頁的形狀，用的是複本的位置、旋轉和縮放。constraint 的線和把手還是畫在原本的位置。
+- **設定：** 讀的是原本的元件。在複本上拖曳把手，改的也是原本的元件。
+- **回傳值：** 每次重畫，`ShowAs` 都會為每根骨頭呼叫你的方法很多次，所以要用查表的，不要搜尋。角色的每個物件都要有複本，不然線會從複本拉到原本的角色。回傳 null，那個物件就畫在原本的位置。回傳值改變時，呼叫 `SceneView.RepaintAll`。
+- **好幾個工具：** 先問最後呼叫 `ShowAs` 的，它回傳 null 就問前一個。丟出例外當作 null，每個工具只有第一個例外會顯示在 Console。
+- **結束：** Dispose 回傳的物件就會結束。Unity 重新載入腳本時也會結束，所以要在 `OnEnable` 裡重新呼叫 `ShowAs`。
+- **預覽：** [預覽](preview.md)移動的是原本的角色。要看到預覽的動作，`YaspPreview.IsRunning` 是 true 時回傳 null。
+
 ## 新版本存的資料
 
 元件如果是較新版的 YASP 存的，它什麼都不會做，設定屬性會丟出 `InvalidOperationException`。可以用 `IsFromNewerVersion` 判斷。要使用它，請更新 YASP。
