@@ -17,7 +17,7 @@ namespace YanK.Yasp.Editor
         protected override bool HasKinds => true;
 
         // What it moves and what it follows.
-        protected override Bounds BoundsOf(YaspConstraint constraint)
+        protected internal override Bounds BoundsOf(YaspConstraint constraint)
         {
             Transform subject = constraint.Subject != null ? constraint.Subject : constraint.transform;
             var bounds = new Bounds(subject.position, Vector3.zero);

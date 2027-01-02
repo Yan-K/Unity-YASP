@@ -29,7 +29,7 @@ namespace YanK.Yasp.Editor
 
         internal Button AddToChainsButton => _addToChains;
 
-        protected override Bounds BoundsOf(YaspCollider collider)
+        protected internal override Bounds BoundsOf(YaspCollider collider)
         {
             PlacedFrame frame = ColliderPainter.FrameOf(collider);
             if (!frame.IsUsable) return base.BoundsOf(collider);

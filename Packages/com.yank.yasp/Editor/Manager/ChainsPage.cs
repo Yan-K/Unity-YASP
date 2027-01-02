@@ -39,11 +39,11 @@ namespace YanK.Yasp.Editor
 
         internal Button RemoveButton => _remove;
 
-        protected override Bounds BoundsOf(YaspChain chain)
+        protected internal override Bounds BoundsOf(YaspChain chain)
         {
             Transform root = chain.Subject != null ? chain.Subject : chain.transform;
-            var bounds = new Bounds(root.position, Vector3.zero);
-            foreach (Transform bone in root.GetComponentsInChildren<Transform>(true)) bounds.Encapsulate(bone.position);
+            var bounds = new Bounds(YaspSceneView.Shown(root).position, Vector3.zero);
+            foreach (Transform bone in root.GetComponentsInChildren<Transform>(true)) bounds.Encapsulate(YaspSceneView.Shown(bone).position);
             bounds.size = Vector3.Max(bounds.size, Vector3.one * 0.1f);
             return bounds;
         }

@@ -134,8 +134,8 @@ namespace YanK.Yasp.Editor
         // After Sync Selection, in the foot of the window.
         protected virtual void AddToFoot(VisualElement foot) { }
 
-        // What Find shows in the Scene view.
-        protected virtual Bounds BoundsOf(T item) => new Bounds(item.transform.position, Vector3.one * 0.5f);
+        // What Find shows in the Scene view: where its lines are, see YaspSceneView.
+        protected internal virtual Bounds BoundsOf(T item) => new Bounds(YaspSceneView.Shown(item.transform).position, Vector3.one * 0.5f);
 
         // ── For the pages and the tests ──
 

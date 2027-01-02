@@ -221,6 +221,28 @@ namespace YanK.Yasp.Editor.Tests.Manager
             CollectionAssert.AreEqual(new[] { _right.gameObject }, Selection.gameObjects);
         }
 
+        // The Scene view goes to where the lines are, also when another tool shows the character in another place.
+        [Test]
+        public void FindGoesToWhereTheLinesAre()
+        {
+            YaspWind wind = New("Wind", _character).gameObject.AddComponent<YaspWind>();
+            YaspParentConstraint hat = New("Hat", _character).gameObject.AddComponent<YaspParentConstraint>();
+            Vector3[] Centers() => new[] { _window.Page<ChainsPage>().BoundsOf(_left).center, _window.Page<CollidersPage>().BoundsOf(_head).center,
+                _window.Page<WindPage>().BoundsOf(wind).center, _window.Page<ConstraintsPage>().BoundsOf(hat).center };
+            Vector3[] before = Centers();
+
+            var aside = new Vector3(5f, 0f, 0f);
+            Transform copy = Object.Instantiate(_character.gameObject, aside, Quaternion.identity, New("Stage")).transform;
+            Transform[] from = _character.GetComponentsInChildren<Transform>(true), to = copy.GetComponentsInChildren<Transform>(true);
+            using (YaspSceneView.ShowAs(original => System.Array.IndexOf(from, original) is int i && i >= 0 ? to[i] : null))
+            {
+                Vector3[] shown = Centers();
+                for (int i = 0; i < 3; i++) Assert.Less(Vector3.Distance(before[i] + aside, shown[i]), 1e-4f, "{0}", i);
+                Assert.AreEqual(before[3], shown[3]);   // the lines of constraints stay on the original
+            }
+            CollectionAssert.AreEqual(before, Centers());
+        }
+
         // With Sync Selection, selecting their objects somewhere else selects their rows. Anything else leaves the rows as they are.
         [UnityTest]
         public IEnumerator ASelectionElsewhereSelectsTheRows([Values] bool syncSelection)
