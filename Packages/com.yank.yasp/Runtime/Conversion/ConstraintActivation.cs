@@ -34,7 +34,7 @@ namespace YanK.Yasp
 
             using var block = new SimBlock(scene.Simulation, constraint.Subject.position);
             for (int i = 0; i < scene.Nodes.Count; i++)
-                if (scene.Simulation.Nodes[i].WorldInput) block.SetInputWorld(block.NodeIndex(i), PoseOf(scene.Nodes[i]));
+                if (scene.Simulation.Nodes[i].WorldInput) block.SetInputWorld(block.NodeIndex(i), ScenePose.World(scene.Nodes[i]));
             block.BakeConstraint(0);
 
             LocalPose rest = block.GetConstraintRest(0);
@@ -57,8 +57,6 @@ namespace YanK.Yasp
             }
             return result;
         }
-
-        internal static WorldPose PoseOf(Transform transform) => ScenePose.World(transform);
 
         private static Vector3 Degrees(quaternion rotation) => math.degrees(ConstraintMath.ToEuler(rotation));
     }

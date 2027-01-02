@@ -58,7 +58,7 @@ namespace YanK.Yasp.Editor
 
             using var block = new SimBlock(scene.Simulation, moved.position);
             for (int i = 0; i < scene.Nodes.Count; i++)
-                if (scene.Simulation.Nodes[i].WorldInput) block.SetInputWorld(block.NodeIndex(i), ConstraintActivation.PoseOf(scene.Nodes[i]));
+                if (scene.Simulation.Nodes[i].WorldInput) block.SetInputWorld(block.NodeIndex(i), ScenePose.World(scene.Nodes[i]));
             block.Run(0.02f);
 
             int node = block.NodeIndex(description.Target);

@@ -94,7 +94,7 @@ namespace YanK.Yasp.Editor.Tests.Components
             SceneDescription scene = SceneDescriptionBuilder.Build(hat.root, new YaspComponent[] { constraint });
             using var simulation = new SimScene(scene.Simulation);
             for (int i = 0; i < scene.Nodes.Count; i++)
-                if (scene.Simulation.Nodes[i].WorldInput) simulation.SetInputWorld(i, ConstraintActivation.PoseOf(scene.Nodes[i]));
+                if (scene.Simulation.Nodes[i].WorldInput) simulation.SetInputWorld(i, ScenePose.World(scene.Nodes[i]));
             scene.Constraints[0].Update(simulation.Block, 0);
             for (int frame = 0; frame < 3; frame++) simulation.Advance(0.02f);
             LocalPose local = simulation.GetOutputLocal(scene.Nodes.IndexOf(hat));

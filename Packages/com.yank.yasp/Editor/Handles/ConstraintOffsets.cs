@@ -50,13 +50,13 @@ namespace YanK.Yasp.Editor
             if (scene.Constraints.Count == 0) return false;
             using var block = new SimBlock(scene.Simulation, constraint.Subject.position);
             for (int i = 0; i < scene.Nodes.Count; i++)
-                if (scene.Simulation.Nodes[i].WorldInput) block.SetInputWorld(block.NodeIndex(i), ConstraintActivation.PoseOf(scene.Nodes[i]));
+                if (scene.Simulation.Nodes[i].WorldInput) block.SetInputWorld(block.NodeIndex(i), ScenePose.World(scene.Nodes[i]));
             if (!block.BakeConstraint(0)) return false;
 
             // The target is in its rest pose with this offset, so without any offset it is turned back by it.
             quaternion followed = math.mul(block.GetConstraintRest(0).Rotation, math.conjugate(block.GetConstraintOffset(0).Rotation));
             Transform target = constraint.Subject, parent = target.parent;
-            WorldPose above = parent != null ? ConstraintActivation.PoseOf(parent) : WorldPose.Identity;
+            WorldPose above = parent != null ? ScenePose.World(parent) : WorldPose.Identity;
             frame = new PlacedFrame(above.Child(new LocalPose(target.localPosition, followed, 1f)), Vector3.zero, RotationOffset(constraint));
             return true;
         }

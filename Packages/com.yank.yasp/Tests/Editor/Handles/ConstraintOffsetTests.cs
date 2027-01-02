@@ -276,7 +276,7 @@ namespace YanK.Yasp.Editor.Tests.SceneHandles
             SceneDescription scene = SceneDescriptionBuilder.Build(constraint.transform.root, new YaspComponent[] { constraint });
             using var simulation = new SimScene(scene.Simulation);
             for (int i = 0; i < scene.Nodes.Count; i++)
-                if (scene.Simulation.Nodes[i].WorldInput) simulation.SetInputWorld(i, ConstraintActivation.PoseOf(scene.Nodes[i]));
+                if (scene.Simulation.Nodes[i].WorldInput) simulation.SetInputWorld(i, ScenePose.World(scene.Nodes[i]));
             simulation.Advance(0f);
             int target = scene.Nodes.IndexOf(constraint.transform);
             return (simulation.GetOutputWorld(target).Rotation, simulation.GetOutputLocal(target).Scale);
