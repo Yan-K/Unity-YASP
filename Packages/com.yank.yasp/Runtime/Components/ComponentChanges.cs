@@ -21,6 +21,9 @@ namespace YanK.Yasp
         Teleport = 8,
 
         // YaspChain.TakeSettle has something new.
-        Settle = 16
+        Settle = 16,
+
+        // YaspChain.GetPin has something new.
+        Pins = 32
     }
 }

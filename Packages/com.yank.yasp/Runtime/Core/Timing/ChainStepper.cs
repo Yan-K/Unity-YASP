@@ -43,7 +43,9 @@ namespace YanK.Yasp.Core
                     }
                     else if (data.Nodes[node].Constrained == PoseParts.None)
                     {
-                        if (isRunning && math.all(math.abs(own.Rotation.value - history.Output.Rotation.value) < kSameRotation)) own.Rotation = history.Own.Rotation;
+                        // A pinned joint was shown in its own rotation, so what is only nearly that one is a slow animation.
+                        bool isNearlyShown = isRunning && math.all(math.abs(own.Rotation.value - history.Output.Rotation.value) < kSameRotation);
+                        if (isNearlyShown && !(JointPin.IsFixed(data, i) && history.Output.Rotation.Equals(history.Own.Rotation))) own.Rotation = history.Own.Rotation;
                         start = own;
                     }
                     history.Own = own;

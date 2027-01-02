@@ -68,6 +68,14 @@ namespace YanK.Yasp.Core
         // The bones swing back.
         public void ClearPose(int chain) => Block.ClearPose(chain);
 
+        // From the next frame on, the joint keeps its input pose. 1: exactly, whatever pulls or pushes its bone. 0: only the physics move it. In between,
+        // a steady pull moves it that much less. It stays until it is set again. See SimBlock for all of these.
+        public void SetPin(int chain, int node, float amount) => Block.SetPin(chain, Block.NodeIndex(node), amount);
+
+        public float GetPin(int chain, int node) => Block.GetPin(chain, Block.NodeIndex(node));
+
+        public void ClearPins(int chain) => Block.ClearPins(chain);
+
         // For a new rest pose that is taken from what is shown: see SimBlock.
         public LocalPose WithoutPose(int node, in LocalPose local) => Block.WithoutPose(Block.NodeIndex(node), local);
 

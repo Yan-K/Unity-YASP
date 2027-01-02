@@ -114,6 +114,12 @@ namespace YanK.Yasp.Editor.Tests
             if (frame == 2) Scene.SetPose(kTailChain, 12, quaternion.Euler(0.3f, 0f, 0.2f));
             if (frame == 38) Scene.ClearPose(kHairChain);
 
+            // Pins that stay too, and let go of the bones again.
+            if (frame == 7) Scene.SetPin(kTailChain, 12, 0.6f);
+            if (frame == 11) Scene.SetPin(kHairChain, 4, 1f);
+            if (frame == 27) Scene.SetPin(kHairChain, 4, 0.3f);
+            if (frame == 35) Scene.ClearPins(kTailChain);
+
             if (frame == 9) Block.BringChain(kSkirtChain);
             if (frame == 26) Block.RestartChain(kHairChain);
             if (frame == 28)

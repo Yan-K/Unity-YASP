@@ -138,9 +138,9 @@ namespace YanK.Yasp.Core
             public bool IsInside;
         }
 
-        // See ChainStep.ShownPart.
-        public static float ShownPart(in ChainRecord chain, in JointSettings settings, in ChainStep step) =>
-            chain.GrabFollow >= 1f ? 1f : step.ShownPart(math.lerp(settings.ReturnStrength, 1f, chain.GrabFollow));
+        // See ChainStep.ShownPart. Pinned: how much of the way to its input pose the pin of the joint takes it in each step.
+        public static float ShownPart(in ChainRecord chain, in JointSettings settings, in ChainStep step, float pinned) =>
+            chain.GrabFollow >= 1f ? 1f : step.ShownPart(math.lerp(math.lerp(settings.ReturnStrength, 1f, chain.GrabFollow), 1f, pinned));
 
         // Where a bone is pulled to that goes to a hand. Straight to the goal it would come to its own start when that is behind it, and stay there.
         public static float3 FindTarget(in GrabbedJoint joint, float3 start, float3 from)
@@ -239,7 +239,7 @@ namespace YanK.Yasp.Core
                 int parent = data.Joints[i].Parent;
                 GrabbedJoint above = data.GrabbedJoints[parent];
                 above.IsMoved = true;
-                above.Leads = data.Joints[parent].End >= 0;
+                above.Leads = data.Joints[parent].End >= 0 && !JointPin.IsFixed(data, parent);
                 data.GrabbedJoints[parent] = above;
             }
         }

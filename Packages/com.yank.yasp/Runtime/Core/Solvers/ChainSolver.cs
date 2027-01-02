@@ -121,16 +121,39 @@ namespace YanK.Yasp.Core
             state.EndMove = float3.zero;
             quaternion rotation = hanging.Pose.Rotation;
             WorldPose world = hanging.World;
-            if (hanging.HasBone)
+            float pin = data.Pins.Length > 0 ? data.Pins[index] : 0f;
+            if (hanging.HasBone && pin >= 1f)
+            {
+                // See JointPin. When it is let go, the bone goes on with the speed that it has now.
+                float3 from = Carry(state, isNew, data.JointSettings[index], step);
+                PutBack(ref state, world.Position, hanging.Bone, hanging.Length);
+                state.Velocity = state.End - from;
+            }
+            else if (hanging.HasBone)
             {
                 RestBone rest = FindRest(data, index, hanging, state, step);
                 JointSettings settings = data.JointSettings[index];
                 float3 from = Carry(state, isNew, settings, step);
                 GrabbedJoint grab = chain.IsGrabbed ? data.GrabbedJoints[index] : default;
-                if (TryMoveBone(data, chain, settings, rest, from, step, grab, ref state, out float3 direction))
+                float pinned = pin > 0f ? JointPin.PerStep(pin, settings, chain.Advanced) : 0f;
+
+                // At the end of a step there is nothing to preview (time.md, T5).
+                float part = 1f;
+                if (step.IsPreview)
+                {
+                    part = grab.Leads ? ChainGrab.ShownPart(chain, settings, step, pinned) : step.ShownPart(math.lerp(settings.ReturnStrength, 1f, pinned));
+                    if (pinned > 0f) pinned = JointPin.InPreview(pinned, ref part);
+                }
+                if (TryMoveBone(data, chain, settings, rest, from, step, grab, part, ref state, out float3 direction))
                 {
                     bool snaps = !grab.Leads && (chain.Advanced || !IsPulledFromRest(hanging, rest, settings));
                     rotation = Turn(hanging, direction, settings.Limit, snaps);
+                    if (pinned > 0f)
+                    {
+                        // After the limit, as the input pose can be outside of it.
+                        rotation = math.normalize(math.slerp(rotation, hanging.Pose.Rotation, pinned));
+                        state.Stretch = math.lerp(state.Stretch, 1f, pinned);
+                    }
                     if (math.any(rotation.value != hanging.Pose.Rotation.value)) world = hanging.Parent.Child(new LocalPose(hanging.Pose.Position, rotation, hanging.Pose.Scale));
                     state.EndMove = (state.Stretch - 1f) * hanging.End;
                     state.Length = state.Stretch * hanging.Length;
@@ -138,6 +161,7 @@ namespace YanK.Yasp.Core
                     state.End = rest.Start + state.Bone;
                     if (chain.Advanced) state.Velocity = state.End - from;
                     else if (!grab.Leads && !step.IsPreview) state.Velocity = Settle(hanging, rest, direction, state, settings);
+                    if (pinned > 0f && !chain.Advanced) state.Velocity = math.lerp(state.Velocity, state.End - from, pinned);
                 }
                 else
                 {
@@ -290,16 +314,13 @@ namespace YanK.Yasp.Core
         }
 
         // Finds the new direction in the world, before its limit, Stretch, and for the simple rules Velocity. From is the last end of the
-        // bone, carried along.
+        // bone, carried along. Part: how much of the step is shown, or 1 at its end.
         // False when it came to NaN, or to something too far away to calculate with. The state is of no use then.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static bool TryMoveBone(in SimData data, in ChainRecord chain, in JointSettings settings, in RestBone rest, float3 from, in ChainStep step,
-            in GrabbedJoint grab, ref JointState state, out float3 direction)
+            in GrabbedJoint grab, float part, ref JointState state, out float3 direction)
         {
             float previous = settings.CanStretch ? state.Length / rest.Length : 1f;
-
-            // At the end of a step there is nothing to preview (time.md, T5).
-            float part = step.IsPreview ? grab.Leads ? ChainGrab.ShownPart(chain, settings, step) : step.ShownPart(settings.ReturnStrength) : 1f;
             if (part == 0f)
             {
                 state.Stretch = previous;

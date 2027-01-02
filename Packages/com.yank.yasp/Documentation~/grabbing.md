@@ -18,6 +18,7 @@ For Play Mode, turn on **Can Be Grabbed** for each chain that may be held and **
 - **Grab Follow** says how fast. 1: the joint is at the hand in every frame. 0: only Return and Sway or Inertia bring it there.
 - When the hand is too far away, the bones stretch as far as **Stretch Limit** allows and stop as close to the hand as they can. They don't let go by themselves.
 - They don't go through colliders to get there. Limits still count, and count more than colliders.
+- Bones that a script has [pinned](scripting.md#pin-bones) don't follow a hand.
 - Several hands can hold one chain at different joints. When a hand takes a joint that another one holds, the other one lets go.
 
 ## Posing

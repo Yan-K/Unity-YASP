@@ -1000,3 +1000,38 @@ public sealed class SharedHand : IDisposable
 - **位置和 ID：** `Add` 傳回新的那個的位置。`RemoveAt` 之後，最後一個會移到被移除的位置。`IdAt` 給一個永遠不變、也不會再給別人用的 ID。
 - **鏈**要等設好 `scene.Block.Globals`、並用 `SetChainGlobals` 打開之後，才會碰到它們。之前不會。`SetChainGlobals` 的最後一個參數，列出這條鏈不要碰的 ID，例如它自己骨頭上的，和已經在它清單裡的。
 - **Dispose：** 誰建立，誰負責 Dispose。`SimState` 不包含它們，因為它們不屬於任何一個模擬。
+
+## 定住骨頭：SetPin
+
+`SetPin` 讓一根骨頭維持沒有物理時的姿勢：打開 **Bones Are Animated** 時是動畫的姿勢，否則是靜止姿勢。這時重力、風、collider 和手都動不了它。它底下的骨頭照樣會晃。鏈的設定都不會變。
+
+```csharp
+using UnityEngine;
+using YanK.Yasp;
+
+public class HeldTail : MonoBehaviour
+{
+    [SerializeField] private YaspChain tail;
+
+    // From the root on.
+    [SerializeField] private Transform[] bones;
+
+    // How much of the tail is held. 0: nothing, 1: all of it.
+    [SerializeField, Range(0f, 1f)] private float held;
+
+    // One bone after the other is held, and the last one of them only in part.
+    private void Update()
+    {
+        for (int i = 0; i < bones.Length; i++) tail.SetPin(bones[i], held * bones.Length - i);
+    }
+
+    private void OnDisable() => tail.ClearPins();
+}
+```
+
+- **數值：** 1 是完全定住，0 是不定住。0.5 時，重力讓它彎的角度大約是沒定住時的一半。超出 0 到 1 的值會移到這個範圍內。
+- **不要突然動：** 設成 1 時，骨頭馬上回到它的姿勢；設成 0 時，重力馬上又把它往下拉。覺得太突然時，分成好幾幀慢慢改這個值。
+- **從 root 開始：** 被定住的骨頭還是接在上面那根骨頭底下，會跟著它動。要讓鏈的一段完全不動，請把從 root 到那一段最後的每一根骨頭都定住。
+- **維持多久：** 定住之後會一直維持到你改它為止，鏈停用再啟用、呼叫 `ResetMotion` 之後也一樣。它不會存進場景。`GetPin` 傳回現在的值，`ClearPins` 放開所有的骨頭。
+- **在 Edit Mode** 裡，[預覽](preview.md)時也有效。
+- **不用場景時**，`SimScene` 有同樣的方法。它們用鏈和節點的編號，而不是骨頭；超出 0 到 1 的值會丟出 `ArgumentOutOfRangeException`。`SimState` 也會存下定住的骨頭。

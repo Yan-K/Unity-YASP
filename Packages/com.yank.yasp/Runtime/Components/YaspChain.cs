@@ -73,6 +73,9 @@ namespace YanK.Yasp
         // Asked for by Settle, until the next simulation.
         private float _settle;
 
+        // What SetPin has set, without those at 0. Also for bones that the chain doesn't have now. Null until something is pinned.
+        private Dictionary<Transform, float> _pins;
+
         // Has newer values than _outputs. Null once they have been read.
         private ChainOutputReader _outputReader;
 
@@ -542,6 +545,61 @@ namespace YanK.Yasp
 
         /// <summary>The bones swing back to their rest pose, not at once, and gravity pulls them again.</summary>
         public void ClearPose() => Hands?.ClearPose(this);
+
+        /// <summary>
+        /// From the next simulation on, the bone keeps the pose that it would have without the physics: the animated one with
+        /// <see cref="BonesAreAnimated"/>, or else its rest pose. At 1 it keeps exactly that, and no gravity, wind, collider, limit or hand
+        /// turns or stretches it. At 0 only the physics move it. In between, a steady pull moves it that much less. The bones below it
+        /// still feel how it moves.
+        /// </summary>
+        /// <remarks>
+        /// It stays until it is changed, also while the chain is switched off and when it is built again. It isn't a setting, so it isn't saved
+        /// or copied with the component. A bone that the chain doesn't have is pinned as soon as the chain has it. The pose is the one below
+        /// the parent, so a bone still moves with those above it that aren't pinned. This can be called in every frame, and also works in the
+        /// preview.
+        /// </remarks>
+        /// <param name="bone">Nothing happens if it was destroyed.</param>
+        /// <param name="amount">From 0 to 1. To pin a bone or let go of it slowly, change this over several frames.</param>
+        /// <exception cref="ArgumentNullException">There is no bone.</exception>
+        public void SetPin(Transform bone, float amount)
+        {
+            if (bone is null) throw new ArgumentNullException(nameof(bone));
+            if (bone == null) return;
+            amount = SettingRange.Limit(amount, 0f, 1f);
+            if (amount == GetPin(bone)) return;
+            if (amount == 0f) _pins.Remove(bone);
+            else (_pins ??= new Dictionary<Transform, float>())[bone] = amount;
+            Request(ComponentChanges.Pins);
+        }
+
+        /// <summary>What <see cref="SetPin"/> has set for the bone, or 0.</summary>
+        /// <exception cref="ArgumentNullException">There is no bone.</exception>
+        public float GetPin(Transform bone)
+        {
+            if (bone is null) throw new ArgumentNullException(nameof(bone));
+            return _pins != null && _pins.TryGetValue(bone, out float amount) ? amount : 0f;
+        }
+
+        /// <summary>Lets go of all bones that <see cref="SetPin"/> has pinned. The physics move them from where they are.</summary>
+        public void ClearPins()
+        {
+            if (!HasPins) return;
+            _pins.Clear();
+            Request(ComponentChanges.Pins);
+        }
+
+        internal bool HasPins => _pins != null && _pins.Count > 0;
+
+        // When the chain is built again, as it is after one of its bones was destroyed.
+        internal void ForgetDestroyedPins()
+        {
+            if (!HasPins) return;
+            List<Transform> destroyed = null;
+            foreach (Transform bone in _pins.Keys)
+                if (bone == null) (destroyed ??= new List<Transform>()).Add(bone);
+            if (destroyed == null) return;
+            foreach (Transform bone in destroyed) _pins.Remove(bone);
+        }
 
         // For the simulation. In range even if an animation wrote to them.
         internal ref readonly ChainSettings ReadSettings()

@@ -1000,3 +1000,38 @@ public sealed class SharedHand : IDisposable
 - **インデックスと ID：** `Add` は、新しいコライダーのインデックスを返します。`RemoveAt` の後は、最後のコライダーが、削除されたもののインデックスに移ります。`IdAt` は、変わることも再利用されることもない ID を返します。
 - **チェーン**がこれらのコライダーに当たるのは、`scene.Block.Globals` を設定し、`SetChainGlobals` でオンにした後です。その前は当たりません。`SetChainGlobals` の最後の引数には、チェーンが除外するコライダーの ID を並べます。たとえば、自分のボーンにあるものや、もともと自分のリストに入っているものです。
 - **破棄：** 作成した側が、破棄も行います。1 つのシミュレーションに属するものではないので、`SimState` には含まれません。
+
+## ボーンを固定する：SetPin
+
+`SetPin` は、ボーンを物理演算がないときのポーズに保ちます。**Bones Are Animated** がオンならアニメーションのポーズ、オフなら静止ポーズです。この間は、重力、風、コライダー、手のどれでも動きません。その先のボーンは、これまでどおり揺れます。チェーンの設定は変わりません。
+
+```csharp
+using UnityEngine;
+using YanK.Yasp;
+
+public class HeldTail : MonoBehaviour
+{
+    [SerializeField] private YaspChain tail;
+
+    // From the root on.
+    [SerializeField] private Transform[] bones;
+
+    // How much of the tail is held. 0: nothing, 1: all of it.
+    [SerializeField, Range(0f, 1f)] private float held;
+
+    // One bone after the other is held, and the last one of them only in part.
+    private void Update()
+    {
+        for (int i = 0; i < bones.Length; i++) tail.SetPin(bones[i], held * bones.Length - i);
+    }
+
+    private void OnDisable() => tail.ClearPins();
+}
+```
+
+- **値：** 1 で完全に固定し、0 で固定しません。0.5 なら、重力で曲がる角度は、固定しないときの約半分になります。0 から 1 の範囲を外れた値は、範囲内に収められます。
+- **急に動かさない：** 1 にすると、ボーンはすぐにそのポーズになります。0 にすると、すぐにまた重力で引っ張られます。動きが急すぎるときは、数フレームかけて値を変えてください。
+- **ルートから順に：** 固定したボーンも、1 つ上のボーンにぶら下がったままで、一緒に動きます。チェーンの一部をまったく動かないようにするには、ルートからその部分の終わりまで、すべてのボーンを固定します。
+- **いつまで：** 固定は、値を変えるまで続きます。チェーンをオフにしてまたオンにしても、`ResetMotion` を呼び出しても変わりません。シーンには保存されません。`GetPin` は今の値を返し、`ClearPins` はすべてのボーンの固定を解除します。
+- **Edit Mode** では、[プレビュー](preview.md)でも有効です。
+- **シーンを使わないとき**は、`SimScene` に同じメソッドがあります。ボーンの代わりにチェーンとノードの番号を渡します。0 から 1 の範囲を外れた値では、`ArgumentOutOfRangeException` がスローされます。固定した値は、`SimState` にも保存されます。

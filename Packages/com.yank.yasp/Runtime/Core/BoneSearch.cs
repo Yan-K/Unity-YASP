@@ -118,7 +118,7 @@ namespace YanK.Yasp.Core
         private bool CanBeMoved(int joint)
         {
             for (int above = _data.Joints[joint].Parent; above >= 0; above = _data.Joints[above].Parent)
-                if (_data.Joints[above].End >= 0) return true;
+                if (_data.Joints[above].End >= 0 && !JointPin.IsFixed(_data, above)) return true;
             return false;
         }
     }

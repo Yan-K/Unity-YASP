@@ -58,6 +58,7 @@ namespace YanK.Yasp.Core
                 Grabs = new NativeArray<JointGrab>(0, Allocator.Persistent),
                 GrabbedJoints = new NativeArray<GrabbedJoint>(0, Allocator.Persistent),
                 Poses = new NativeArray<quaternion>(0, Allocator.Persistent),
+                Pins = new NativeArray<float>(0, Allocator.Persistent),
                 PlacedColliders = new NativeArray<PlacedCollider>(layout.ChainColliders.Length, Allocator.Persistent),
                 ConstraintStates = new NativeArray<ConstraintState>(layout.Constraints.Length, Allocator.Persistent),
                 SourceOffsets = new NativeArray<RigidTransform>(layout.Sources.Length, Allocator.Persistent),
@@ -386,6 +387,7 @@ namespace YanK.Yasp.Core
                 }
                 _data.History[index] = other._data.History[same];
                 ContinuePose(index, other, same);
+                ContinuePin(index, other, same);
                 JointState state = other._data.States[same];
                 state.End += other._data.Origin - _data.Origin;
                 if (!HasSameEnd(index, other, same, sameNode)) state.IsNew = true;
@@ -394,7 +396,8 @@ namespace YanK.Yasp.Core
             ContinueGrabs(chain, other, otherChain, sameNode);
         }
 
-        // The same for one that is switched off in at least one of the blocks. It starts again anyway, but ResumeChain needs to know where down was.
+        // The same for one that is switched off in at least one of the blocks. It starts again anyway, but ResumeChain needs to know where down was,
+        // and pins stay.
         public void ContinueStoppedChain(int chain, SimBlock other, int otherChain, int[] sameNode)
         {
             Complete();
@@ -406,6 +409,7 @@ namespace YanK.Yasp.Core
                 int index = record.FirstJoint + i;
                 int same = FindSameJoint(index, i, other, otherRecord, sameNode);
                 if (same < 0) continue;
+                ContinuePin(index, other, same);
                 JointState state = _data.States[index];
                 state.StartDown = other._data.States[same].StartDown;
                 _data.States[index] = state;
@@ -749,6 +753,7 @@ namespace YanK.Yasp.Core
             _data.Grabs.Dispose();
             _data.GrabbedJoints.Dispose();
             _data.Poses.Dispose();
+            _data.Pins.Dispose();
             _data.PlacedColliders.Dispose();
             _data.ConstraintStates.Dispose();
             _data.SourceOffsets.Dispose();

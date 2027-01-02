@@ -59,6 +59,9 @@ namespace YanK.Yasp.Core
         // One for each joint, but empty until anything in the block is posed. Only comes from outside, between frames. See JointPose.
         [NativeDisableParallelForRestriction] public NativeArray<quaternion> Poses;
 
+        // One for each joint, but empty until anything in the block is pinned. Only comes from outside, between frames. See SimBlock.SetPin.
+        [NativeDisableParallelForRestriction] public NativeArray<float> Pins;
+
         // One for each of ChainColliders: where it is in the current step of the chain.
         [NativeDisableParallelForRestriction] public NativeArray<PlacedCollider> PlacedColliders;
 

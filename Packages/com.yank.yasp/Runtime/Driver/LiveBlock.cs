@@ -37,6 +37,9 @@ namespace YanK.Yasp
             // As told to Sim.
             public bool Paused;
 
+            // Whether Sim knows the pins of the component, apart from those that have changed since the last frame.
+            public bool KnowsPins;
+
             // Whether the last PrepareChain has found nothing that can change by itself, apart from the wind and what Pauses asks for. See
             // IsSteady. Pauses and TeleportSpeed are from then. No speed counts as infinity.
             public bool WasSteady;
@@ -858,6 +861,7 @@ namespace YanK.Yasp
             {
                 chain.Started = false;
                 chain.HasBaseLast = false;
+                chain.KnowsPins = false;
                 return false;
             }
 
@@ -906,6 +910,7 @@ namespace YanK.Yasp
                 Description.Chains[index].ReadMotion(motion);
                 Sim.SetChainMotion(index, motion);
             }
+            if (!chain.KnowsPins || (changes & ComponentChanges.Pins) != 0) SetPins(index, ref chain);
             bool reset = (changes & ComponentChanges.Reset) != 0;
             bool teleport = (changes & ComponentChanges.Teleport) != 0;
             if (reset) Sim.RestartChain(index);
@@ -925,6 +930,21 @@ namespace YanK.Yasp
             if (paused == chain.Paused) return;
             chain.Paused = paused;
             Sim.SetChainPaused(index, paused);
+        }
+
+        // All of them, as nobody knows which have changed. The ends of last bones have no object.
+        private void SetPins(int index, ref Chain chain)
+        {
+            if (!chain.KnowsPins) chain.Component.ForgetDestroyedPins();
+            chain.KnowsPins = true;
+            if (!chain.Component.HasPins)
+            {
+                Sim.ClearPins(index);
+                return;
+            }
+            List<int> nodes = Description.Simulation.Chains[index].Nodes;
+            for (int i = 0; i < nodes.Count; i++)
+                Sim.SetJointPin(index, i, Description.Nodes[nodes[i]] is Transform bone ? chain.Component.GetPin(bone) : 0f);
         }
 
         // The chain starts from where its bones are, which is what it has written there, see KeepRestPose. The ends of last bones have no object.

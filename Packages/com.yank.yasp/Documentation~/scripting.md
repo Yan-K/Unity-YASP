@@ -1000,3 +1000,38 @@ public sealed class SharedHand : IDisposable
 - **Places and IDs:** `Add` returns the place of the new one. After `RemoveAt`, the last one takes the place of the removed one. `IdAt` gives an ID that never changes and is never used again.
 - **Chains** collide with them after `scene.Block.Globals` is set and `SetChainGlobals` switched them on. They don't before. The last argument of `SetChainGlobals` lists the IDs of those that the chain leaves out, such as those on its own bones and those that are in its list anyway.
 - **Disposing:** whoever creates them also disposes them. A `SimState` doesn't have them, as they don't belong to one simulation.
+
+## Pin bones
+
+`SetPin` holds a bone in the pose that it has without the physics: the animated pose if **Bones Are Animated** is on, and the rest pose otherwise. Gravity, wind, colliders and hands can't move it then. The bones below it still swing. The settings of the chain stay as they are.
+
+```csharp
+using UnityEngine;
+using YanK.Yasp;
+
+public class HeldTail : MonoBehaviour
+{
+    [SerializeField] private YaspChain tail;
+
+    // From the root on.
+    [SerializeField] private Transform[] bones;
+
+    // How much of the tail is held. 0: nothing, 1: all of it.
+    [SerializeField, Range(0f, 1f)] private float held;
+
+    // One bone after the other is held, and the last one of them only in part.
+    private void Update()
+    {
+        for (int i = 0; i < bones.Length; i++) tail.SetPin(bones[i], held * bones.Length - i);
+    }
+
+    private void OnDisable() => tail.ClearPins();
+}
+```
+
+- **Amount:** 1 holds the bone completely, and 0 doesn't hold it. At 0.5, gravity bends it about half as far as without a pin. Values outside of 0 to 1 are moved into that range.
+- **No sudden moves:** at 1 the bone is in its pose at once, and at 0 gravity pulls it down again at once. If that is too sudden, change the amount over several frames.
+- **From the root on:** a pinned bone still hangs from the bone above it, and moves along with it. To keep a part of the chain still, pin every bone from the root to the end of that part.
+- **How long:** a pin stays until you change it, also when the chain is switched off and on again or `ResetMotion` is called. It isn't saved with the scene. `GetPin` returns the amount, and `ClearPins` lets go of all bones.
+- **In Edit Mode**, pins work in the [preview](preview.md) too.
+- **Without a scene**, `SimScene` has the same methods. They take the numbers of the chain and the node instead of a bone, and an amount outside of 0 to 1 throws an `ArgumentOutOfRangeException`. A `SimState` also saves the pins.

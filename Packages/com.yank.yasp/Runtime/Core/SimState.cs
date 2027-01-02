@@ -42,6 +42,7 @@ namespace YanK.Yasp.Core
         private JointState[] _states = new JointState[0];
         private JointGrab[] _grabs = new JointGrab[0];
         private quaternion[] _poses = new quaternion[0];
+        private float[] _pins = new float[0];
 
         private ConstraintState[] _constraintStates = new ConstraintState[0];
         private ConstraintExtra[] _constraintExtras = new ConstraintExtra[0];
@@ -58,7 +59,7 @@ namespace YanK.Yasp.Core
         // Of the numbers in it. 0 until something is saved. A state that is saved after Advance and before the next input is the smallest.
         public int SizeInBytes =>
             Size(_inputLocal) + Size(_animatedParts) + Size(_outputLocal) + Size(_world) + Size(_errors) + Size(_jumped) +
-            Size(_clocks) + Size(_chainsActive) + Size(_history) + Size(_states) + Size(_grabs) + Size(_poses) +
+            Size(_clocks) + Size(_chainsActive) + Size(_history) + Size(_states) + Size(_grabs) + Size(_poses) + Size(_pins) +
             Size(_constraintStates) + Size(_constraintExtras) + Size(_sourceOffsets) + Size(_sourceSettings) +
             Size(_previousInputLocal) + Size(_previousWorld);
 
@@ -91,11 +92,12 @@ namespace YanK.Yasp.Core
             if (difference != null) throw new ArgumentException("The state is from another simulation. " + difference);
         }
 
-        // Whether anything was grabbed or posed in the block. Those arrays are empty until then: see SimData.
+        // Whether anything was grabbed, posed or pinned in the block. Those arrays are empty until then: see SimData.
         internal bool HasGrabs => _grabs.Length > 0;
         internal bool HasPoses => _poses.Length > 0;
+        internal bool HasPins => _pins.Length > 0;
 
-        // After Check, and with Grabs and Poses allocated if they aren't empty here. Writes nothing to this object, so that several threads can do it.
+        // After Check, and with Grabs, Poses and Pins allocated if they aren't empty here. Writes nothing to this object, so that several threads can do it.
         internal void Restore(ref SimData data, out bool firstFrame, out bool ignoreMovement)
         {
             firstFrame = _firstFrame;
@@ -150,6 +152,7 @@ namespace YanK.Yasp.Core
             Copy(data.States, ref _states, save);
             CopyLater(data.Grabs, ref _grabs, save);
             CopyLater(data.Poses, ref _poses, save);
+            CopyLater(data.Pins, ref _pins, save);
             Copy(data.ConstraintStates, ref _constraintStates, save);
             Copy(data.SourceOffsets, ref _sourceOffsets, save);
             if (!_hasNewInput) return;
@@ -236,6 +239,7 @@ namespace YanK.Yasp.Core
             Complete();
             if (state.HasGrabs) EnsureGrabs();
             if (state.HasPoses) EnsurePoses();
+            if (state.HasPins) EnsurePins();
             state.Restore(ref _data, out _firstFrame, out _ignoreMovement);
         }
     }
