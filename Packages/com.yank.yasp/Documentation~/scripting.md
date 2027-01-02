@@ -171,6 +171,29 @@ public class Seat : MonoBehaviour
 
 The car doesn't have to be above the character in the hierarchy. Getting in and out doesn't make the bones jump.
 
+## Move bones before the simulation
+
+`YaspSimulation.BeforeSimulate` is called every time right before YASP reads the scene, in the same frame and with every **Timing**. What you change in it counts in this frame. Turn on **Bones Are Animated** for a chain whose bones you move.
+
+```csharp
+using UnityEngine;
+using YanK.Yasp;
+
+public class CurlTail : MonoBehaviour
+{
+    [SerializeField] private Transform bone;
+    [SerializeField] private float angle = 30f;
+
+    private void OnEnable() => YaspSimulation.BeforeSimulate += Curl;
+
+    private void OnDisable() => YaspSimulation.BeforeSimulate -= Curl;
+
+    private void Curl() => bone.localRotation = Quaternion.Euler(angle, 0f, 0f);
+}
+```
+
+If a chain is new in this frame and the character was already there in the last one, the pose that you give its first bone also becomes the rest pose of that bone.
+
 ## Read bones after the simulation
 
 `YaspSimulation.AfterSimulate` is called every time after the bones have been written, in the same frame. In `LateUpdate` they still have their pose from before the simulation.

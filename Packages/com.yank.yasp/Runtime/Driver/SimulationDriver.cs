@@ -46,10 +46,47 @@ namespace YanK.Yasp
 
         private YaspSettings _settings;
 
-        private Action _afterSimulate;
+        private Handlers _beforeSimulate;
+        private Handlers _afterSimulate;
 
-        // One for each handler in it, so that a frame doesn't have to ask for them. Null: not known yet.
-        private Delegate[] _handlers;
+        // The scripts that want to know about something.
+        private struct Handlers
+        {
+            private Action _all;
+
+            // One for each of them, so that a frame doesn't have to ask for them. Null: not known yet.
+            private Delegate[] _list;
+
+            public void Add(Action handler)
+            {
+                _all += handler;
+                _list = null;
+            }
+
+            public void Remove(Action handler)
+            {
+                _all -= handler;
+                _list = null;
+            }
+
+            // One that throws doesn't stop the others. Those that are added or removed meanwhile count from the next time on.
+            public void Call()
+            {
+                if (_all == null) return;
+                Delegate[] list = _list ??= _all.GetInvocationList();
+                foreach (Delegate handler in list)
+                {
+                    try
+                    {
+                        ((Action)handler)();
+                    }
+                    catch (Exception exception)
+                    {
+                        Debug.LogException(exception);
+                    }
+                }
+            }
+        }
 
         // Members that will tell when they are destroyed.
         private int _membersToWaitFor;
@@ -75,18 +112,16 @@ namespace YanK.Yasp
             foreach (YaspSettings settings in Resources.FindObjectsOfTypeAll<YaspSettings>()) _settings = settings;
         }
 
+        public event Action BeforeSimulate
+        {
+            add => _beforeSimulate.Add(value);
+            remove => _beforeSimulate.Remove(value);
+        }
+
         public event Action AfterSimulate
         {
-            add
-            {
-                _afterSimulate += value;
-                _handlers = null;
-            }
-            remove
-            {
-                _afterSimulate -= value;
-                _handlers = null;
-            }
+            add => _afterSimulate.Add(value);
+            remove => _afterSimulate.Remove(value);
         }
 
         public YaspSettings Settings
@@ -181,8 +216,7 @@ namespace YanK.Yasp
         public void Dispose()
         {
             Clear(false);
-            _afterSimulate = null;
-            _handlers = null;
+            _beforeSimulate = _afterSimulate = default;
         }
 
         internal SceneGlobals Globals { get; } = new SceneGlobals();
@@ -238,36 +272,20 @@ namespace YanK.Yasp
             _advancing = true;
             try
             {
+                // No job is running here, and everything that they do counts in this frame.
+                _beforeSimulate.Call();
                 if (FindChanges()) Rebuild();
                 Hands.Prepare();
                 RunBlocks(deltaTime);
                 foreach (LiveBlock block in _running) block.ShareOutputs();
                 Hands.SendEvents();
-                CallHandlers();
+                _afterSimulate.Call();
                 // Only the events were left, see Clear. The handlers can have added something, or caused more events.
                 if (IsEmpty && !Hands.HasEvents) _loop.Stop();
             }
             finally
             {
                 _advancing = false;
-            }
-        }
-
-        // One that throws doesn't stop the others. Those that are added or removed meanwhile count from the next time on.
-        private void CallHandlers()
-        {
-            if (_afterSimulate == null) return;
-            Delegate[] handlers = _handlers ??= _afterSimulate.GetInvocationList();
-            foreach (Delegate handler in handlers)
-            {
-                try
-                {
-                    ((Action)handler)();
-                }
-                catch (Exception exception)
-                {
-                    Debug.LogException(exception);
-                }
             }
         }
 

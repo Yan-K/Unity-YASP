@@ -16,6 +16,20 @@ namespace YanK.Yasp
         internal static ISimulationDriver Driver => s_driver;
 
         /// <summary>
+        /// Called every time right before the simulation looks at the scene, in the same frame. Everything that is done here still counts in
+        /// this one: moved bones, changed settings, components that are switched on or off. <see cref="YaspChain.BonesAreAnimated"/> has to be
+        /// on for bones that are moved here. An exception in one of them goes to the Console, and the others and the simulation still run.
+        /// </summary>
+        public static event Action BeforeSimulate
+        {
+            add => StartDriver().BeforeSimulate += value;
+            remove
+            {
+                if (s_driver != null) s_driver.BeforeSimulate -= value;
+            }
+        }
+
+        /// <summary>
         /// Called every time after the bones have been written, in the same frame. Scripts that follow a simulated bone should
         /// read it here: in LateUpdate it still has its pose from before the simulation. An exception in one of them goes to the Console, and
         /// the others are still called.

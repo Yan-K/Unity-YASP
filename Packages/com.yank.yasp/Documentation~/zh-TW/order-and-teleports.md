@@ -2,7 +2,7 @@
 
 ## 一幀之內
 
-YASP 每幀跑一次，在 Animator 和所有 `LateUpdate` 之後。所以 IK 和其他在 `LateUpdate` 移動身體的腳本，那時都已經做完了。
+YASP 每幀跑一次，在 Animator 和所有 `LateUpdate` 之後。所以 IK 和其他在 `LateUpdate` 移動身體的腳本，那時都已經做完了。想在 YASP 執行之前改東西，用 `BeforeSimulate` 事件。見[腳本](scripting.md#在模擬之前移動骨頭)。
 
 這也代表，腳本在 `LateUpdate` 讀取模擬的骨頭，拿到的是模擬之前的姿勢。有兩個辦法：
 

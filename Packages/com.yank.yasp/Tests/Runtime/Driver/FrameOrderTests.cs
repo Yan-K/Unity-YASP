@@ -22,15 +22,16 @@ namespace YanK.Yasp.Tests.Driver
             TestScript script = NewScript();
             script.OnUpdate = () => log.Add("Update");
             script.OnLateUpdate = () => log.Add("LateUpdate");
-            YaspSimulation.AfterSimulate += () => log.Add("YASP");
+            YaspSimulation.BeforeSimulate += () => log.Add("Before");
+            YaspSimulation.AfterSimulate += () => log.Add("After");
             NewCharacter();
             yield return null;
             log.Clear();
             yield return null;
 
             var expected = new List<string> { "LateUpdate", "Update" };
-            if (timing == SimulationTiming.AfterLateUpdate) expected.Insert(1, "YASP");
-            if (timing == SimulationTiming.BeforeLateUpdate) expected.Insert(0, "YASP");
+            if (timing == SimulationTiming.AfterLateUpdate) expected.InsertRange(1, new[] { "Before", "After" });
+            if (timing == SimulationTiming.BeforeLateUpdate) expected.InsertRange(0, new[] { "Before", "After" });
             CollectionAssert.AreEqual(expected, log);
         }
 
@@ -208,6 +209,36 @@ namespace YanK.Yasp.Tests.Driver
             Assert.AreEqual(0, CountInLoop());
         }
 
+        // In that frame both events are still called, and then neither of them until there is a component again.
+        [UnityTest]
+        public IEnumerator TheLastComponentCanBeDestroyedBeforeTheSimulation([Values] bool wholeCharacter, [Values] bool beforeLateUpdate)
+        {
+            if (beforeLateUpdate) Settings.Timing = SimulationTiming.BeforeLateUpdate;
+            Character character = NewCharacter();
+            yield return null;
+            var log = new List<string>();
+            YaspSimulation.BeforeSimulate += () =>
+            {
+                log.Add("Before");
+                if (character == null) return;
+                Object.DestroyImmediate(wholeCharacter ? character.Body.gameObject : (Object)character.Chain);
+                character = null;
+            };
+            YaspSimulation.AfterSimulate += () => log.Add("After");
+            yield return null;
+            CollectionAssert.AreEqual(new[] { "Before", "After" }, log);
+            Assert.AreEqual(0, CountInLoop());
+            yield return null;
+            yield return null;
+            CollectionAssert.AreEqual(new[] { "Before", "After" }, log);
+
+            // It is in the loop from the next frame on.
+            NewCharacter("Another");
+            yield return null;
+            yield return null;
+            CollectionAssert.AreEqual(new[] { "Before", "After", "Before", "After" }, log);
+        }
+
         // The hand that held the last character lets go after the next simulation, and then nothing is left to do, unless that adds something.
         [UnityTest]
         public IEnumerator LeavesTheLoopAfterTheLastEvent([Values] bool addsAnother)
@@ -293,38 +324,40 @@ namespace YanK.Yasp.Tests.Driver
         }
 
         [Test]
-        public void SimulatingInsideASimulationIsRejected()
+        public void SimulatingInsideASimulationIsRejected([Values] bool before)
         {
             Settings.Timing = SimulationTiming.Manual;
             NewCharacter();
             Exception thrown = null;
-            YaspSimulation.AfterSimulate += () => thrown = Assert.Catch(() => YaspSimulation.Simulate(kStep));
+            Subscribe(before, () => thrown = Assert.Catch(() => YaspSimulation.Simulate(kStep)));
             YaspSimulation.Simulate(kStep);
             Assert.IsInstanceOf<InvalidOperationException>(thrown);
         }
 
         [Test]
-        public void AHandlerThatThrowsDoesntStopTheOthers()
+        public void AHandlerThatThrowsDoesntStopTheOthers([Values] bool before)
         {
             Settings.Timing = SimulationTiming.Manual;
-            NewCharacter();
+            Character character = NewCharacter();
             var log = new List<string>();
-            YaspSimulation.AfterSimulate += () => log.Add("First");
-            YaspSimulation.AfterSimulate += () => throw new InvalidOperationException("Of a script");
-            YaspSimulation.AfterSimulate += () => log.Add("Last");
+            Subscribe(before, () => log.Add("First"));
+            Subscribe(before, () => throw new InvalidOperationException("Of a script"));
+            Subscribe(before, () => log.Add("Last"));
             using var caught = new CaughtLog();
             for (int i = 0; i < 3; i++)
             {
                 log.Clear();
                 caught.Messages.Clear();
+                character.Hair[1].localRotation = Turned(40f);
                 YaspSimulation.Simulate(kStep);
                 CollectionAssert.AreEqual(new[] { "First", "Last" }, log);
                 CollectionAssert.AreEqual(new[] { "Of a script" }, caught.Messages);
+                AssertSame(Quaternion.identity, character.Hair[1].localRotation, "It is simulated.");
             }
         }
 
         [Test]
-        public void HandlersCanAddAndRemoveHandlers()
+        public void HandlersCanAddAndRemoveHandlers([Values] bool before)
         {
             Settings.Timing = SimulationTiming.Manual;
             NewCharacter();
@@ -333,11 +366,12 @@ namespace YanK.Yasp.Tests.Driver
             void Once()
             {
                 log.Add("Once");
-                YaspSimulation.AfterSimulate -= Once;
-                YaspSimulation.AfterSimulate += Added;
+                if (before) YaspSimulation.BeforeSimulate -= Once;
+                else YaspSimulation.AfterSimulate -= Once;
+                Subscribe(before, Added);
             }
-            YaspSimulation.AfterSimulate += Once;
-            YaspSimulation.AfterSimulate += () => log.Add("Last");
+            Subscribe(before, Once);
+            Subscribe(before, () => log.Add("Last"));
             YaspSimulation.Simulate(kStep);
             CollectionAssert.AreEqual(new[] { "Once", "Last" }, log, "It counts from the next frame on.");
             log.Clear();
@@ -400,6 +434,12 @@ namespace YanK.Yasp.Tests.Driver
             YaspSimulation.Driver.Settings = null;
             yield return null;
             Assert.AreEqual(2, calls);
+        }
+
+        private static void Subscribe(bool before, Action handler)
+        {
+            if (before) YaspSimulation.BeforeSimulate += handler;
+            else YaspSimulation.AfterSimulate += handler;
         }
 
         private static int CountInLoop() => Count(PlayerLoop.GetCurrentPlayerLoop());

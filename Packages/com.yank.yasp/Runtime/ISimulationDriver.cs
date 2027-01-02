@@ -5,6 +5,8 @@ namespace YanK.Yasp
     // What components and YaspSimulation need from whatever runs the simulation.
     internal interface ISimulationDriver : IDisposable
     {
+        event Action BeforeSimulate;
+
         event Action AfterSimulate;
 
         // Only for the editor, where the settings of the project may not be loaded yet. Null: the defaults.

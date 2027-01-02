@@ -171,6 +171,29 @@ public class Seat : MonoBehaviour
 
 車が階層でキャラクターの上にある必要はありません。乗り降りのときにボーンが飛ぶことはありません。
 
+## シミュレーションの前にボーンを動かす
+
+`YaspSimulation.BeforeSimulate` は、YASP がシーンを読み取る直前に毎回、同じフレームの中で呼び出されます。**Timing** の設定には関係ありません。ここで変えたものは、そのフレームから反映されます。チェーンのボーンを動かすときは、そのチェーンの **Bones Are Animated** をオンにします。
+
+```csharp
+using UnityEngine;
+using YanK.Yasp;
+
+public class CurlTail : MonoBehaviour
+{
+    [SerializeField] private Transform bone;
+    [SerializeField] private float angle = 30f;
+
+    private void OnEnable() => YaspSimulation.BeforeSimulate += Curl;
+
+    private void OnDisable() => YaspSimulation.BeforeSimulate -= Curl;
+
+    private void Curl() => bone.localRotation = Quaternion.Euler(angle, 0f, 0f);
+}
+```
+
+チェーンがそのフレームで追加されたばかりで、キャラクターが前のフレームですでに存在していた場合は、最初のボーンに設定したポーズが、そのボーンの静止ポーズにもなります。
+
 ## シミュレーションの後でボーンを読む
 
 `YaspSimulation.AfterSimulate` は、ボーンが書き込まれた後に毎回、同じフレームの中で呼び出されます。`LateUpdate` では、ボーンはまだシミュレーション前のポーズです。

@@ -171,6 +171,29 @@ public class Seat : MonoBehaviour
 
 車子不一定要在 Hierarchy 裡角色的上面。上下車時骨頭不會跳。
 
+## 在模擬之前移動骨頭
+
+每次 YASP 讀取場景之前，同一幀裡都會呼叫 `YaspSimulation.BeforeSimulate`，不管 **Timing** 是哪一種。在裡面改的東西，這一幀就算數。要移動鏈的骨頭時，把那條鏈的 **Bones Are Animated** 打開。
+
+```csharp
+using UnityEngine;
+using YanK.Yasp;
+
+public class CurlTail : MonoBehaviour
+{
+    [SerializeField] private Transform bone;
+    [SerializeField] private float angle = 30f;
+
+    private void OnEnable() => YaspSimulation.BeforeSimulate += Curl;
+
+    private void OnDisable() => YaspSimulation.BeforeSimulate -= Curl;
+
+    private void Curl() => bone.localRotation = Quaternion.Euler(angle, 0f, 0f);
+}
+```
+
+如果鏈在這一幀才加上去，而角色上一幀就已經在了，你給第一根骨頭的姿勢也會變成它的靜止姿勢。
+
 ## 在模擬之後讀骨頭
 
 骨頭寫入之後，同一幀裡每次都會呼叫 `YaspSimulation.AfterSimulate`。在 `LateUpdate` 裡，骨頭還是模擬之前的姿勢。

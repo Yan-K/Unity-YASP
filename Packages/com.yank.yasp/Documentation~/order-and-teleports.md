@@ -2,7 +2,7 @@
 
 ## In a frame
 
-YASP runs once a frame, after the Animator and after every `LateUpdate`. So inverse kinematics and other scripts that move the body in `LateUpdate` are done by then.
+YASP runs once a frame, after the Animator and after every `LateUpdate`. So inverse kinematics and other scripts that move the body in `LateUpdate` are done by then. To change something right before YASP runs, use the `BeforeSimulate` event. See [Scripting](scripting.md#move-bones-before-the-simulation).
 
 This also means that a script reading a simulated bone in `LateUpdate` gets its pose from before the simulation. There are two ways around it:
 
