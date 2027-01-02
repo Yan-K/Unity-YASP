@@ -664,6 +664,63 @@ public sealed class DragBone
 - **ポーズから続ける：** `SetResumePose` は、関節に、今表示されているローカルのポーズを設定します。`ResumeChain` は、次のフレームで、チェーンをそのポーズから速度のない状態で始めます。関節は、`ChainDescription` の `Nodes` の中でのインデックスで渡します。NaN は不明という意味で、その部分は入力ポーズから始まります。`ResumeChain` は、`scene.Block.SetChainActive` の後で呼び出してください。
 - **乗り物：** `SetMovementBase` は、車やエレベーターのポーズを、ワールド空間でチェーンに設定します。毎フレーム、フレームの前に設定してください。乗り物が記述のノードの 1 つなら、そのノードを渡し、そうでなければ -1 を渡します。`ClearMovementBase` で解除します。別の乗り物に替えるときは、`ClearMovementBase` を呼び出し、乗り物なしで 1 フレーム進めてから、新しい乗り物を設定してください。そうしないと、2 つの乗り物の間の距離でボーンが揺れます。
 
+### コンストレイントを 1 つだけ計算する
+
+`ConstraintFollower` は、1 つのコンストレイントのソースが、あるフレームで対象をどこに導くかを、`SimScene` なしで計算します。シミュレーションも同じコードを使っています。自分のジョブの中で、Burst ありでもなしでも使えます。どのスレッドでも使えます。
+
+フレームごとに新しく作り、ソースを追加してから、`TrySolve` を呼び出します。次の例では、アイテムを左手から右手に持ち替えます。
+
+```csharp
+using Unity.Burst;
+using Unity.Collections;
+using Unity.Jobs;
+using Unity.Mathematics;
+using YanK.Yasp.Core;
+
+[BurstCompile]
+public struct HandOver : IJobParallelFor
+{
+    // In the world.
+    [ReadOnly] public NativeArray<RigidTransform> LeftHand;
+    [ReadOnly] public NativeArray<RigidTransform> RightHand;
+    [ReadOnly] public NativeArray<float> LeftWeight;
+    [ReadOnly] public NativeArray<float> RightWeight;
+
+    // The local pose of the item in its own animation.
+    [ReadOnly] public NativeArray<LocalPose> Animated;
+
+    // Where the item is in the space of each hand.
+    public RigidTransform LeftOffset;
+    public RigidTransform RightOffset;
+
+    // What the item is below. WorldPose.Identity if it has no parent.
+    public WorldPose Parent;
+
+    [WriteOnly] public NativeArray<LocalPose> Results;
+
+    public void Execute(int frame)
+    {
+        var follower = new ConstraintFollower(ConstraintKind.Parent);
+        follower.Add(LeftHand[frame], LeftWeight[frame], LeftOffset);
+        follower.Add(RightHand[frame], RightWeight[frame], RightOffset);
+
+        ConstraintSettings settings = ConstraintSettings.Default;
+        settings.Options = ConstraintOptions.TargetIsAnimated;
+        SimErrors errors = SimErrors.None;
+        follower.TrySolve(settings, 1f, Parent, Animated[frame], out LocalPose result, ref errors);
+        Results[frame] = result;
+    }
+}
+```
+
+- **ソース：** `Add` は Scale 以外の種類で使い、Scale では `AddScale` を使います。ソースごとのオフセットがあるのは Parent だけで、ほかの種類では設定の `Offset` を使います。ウェイトが 0 のソースは影響しません。
+- **設定：** `ConstraintSettings.Default` から始めてください。`TargetIsAnimated` がないと、コンストレイントはアニメーションではなく `Rest` とブレンドします。
+- **Aim と Look At** では、`UpMode` が `TowardNode` か `NodeRotation` のとき、`SetUpNode` が必要です。
+- **結果：** 対象のローカルのポーズです。ワールドでのポーズは `Parent.Child(result)` で求めます。コンストレイントが制御しない部分は、アニメーションのままです。
+- **追従する相手がないとき：** ウェイトがすべて 0 のときや、Aim の方向が決まらないとき、`TrySolve` は false を返します。その場合も、結果はそのまま使えます。結果はアニメーションのポーズで、`TargetIsAnimated` がなければ静止ポーズです。
+- **1 つのオブジェクトに複数のコンストレイントがあるとき：** 1 つの結果を、次のコンストレイントのアニメーションのポーズとして渡します。
+- **含まれないもの：** Smoothing Seconds、Hold In World、Rebake On Release は、前のフレームに依存するので含まれません。
+
 ### グローバルコライダー
 
 `GlobalColliders` は、ほかのキャラクターの手など、いくつものシミュレーションが共有するコライダーを保持します。それぞれの記述に入れる必要はありません。追加や削除をしても、何も作り直されません。

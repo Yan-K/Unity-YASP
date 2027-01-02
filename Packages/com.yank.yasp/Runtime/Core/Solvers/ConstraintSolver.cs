@@ -61,7 +61,7 @@ namespace YanK.Yasp.Core
                 if (!state.Holding) state.Held = ToWorld(parent, state.Last);
                 state.Holding = true;
                 result = ConstraintFollower.ToLocal(record.Kind, parent, state.Held, state.Last, ref errors);
-                result = KeepAxes(before, result, record.Settings);
+                result = ConstraintFollower.KeepAxes(before, result, record.Settings);
             }
             else
             {
@@ -84,24 +84,25 @@ namespace YanK.Yasp.Core
                     Hierarchy.UpdateBranch(ref data, record.Target);
                 }
                 float smoothed = SmoothedPart(deltaTime, record.Settings.SmoothingSeconds);
-                float weights = ConstraintFollower.SumWeights(data, record);
-                bool animated = record.TargetIsAnimated;
                 bool follows = false;
                 LocalPose followed = default;
-                if (weights > 0f && (animated || !(record.Weight == 0f && ConstraintFollower.Aims(record.Kind))))
+                ConstraintFollower follower = Gather(data, record);
+                if (follower.Counts(record.Settings, record.Weight))
                 {
-                    // 4. C17. The rest pose stays the same, and the weight of the constraint doesn't count.
-                    if (released && record.Settings.Has(ConstraintOptions.RebakeOnRelease))
-                        ConstraintFollower.SetOffsets(ref data, record, parent, state.Last, weights, ref state, ref errors);
+                    // 4. C17. The rest pose stays the same, and the weight of the constraint doesn't count. The sources can have new offsets then.
+                    if (released && record.Settings.Has(ConstraintOptions.RebakeOnRelease) &&
+                        SetOffsets(ref data, record, parent, state.Last, ref state, ref errors)) follower = Gather(data, record);
 
                     // 5. Without a direction to aim at, only the rest pose is left.
-                    follows = ConstraintFollower.TryFollow(data, record, parent, weights, ref state, out followed, ref errors);
-                    if (follows) followed = AddOffset(data, record, followed, state.Offset);
+                    follows = follower.TryFollow(
+                        record.Settings, record.Weight, parent, data.OutputLocal[record.Target], ref state.Direction, out followed, ref errors);
+                    if (follows) followed = follower.AddOffset(followed, state.Offset);
                 }
 
-                if (!animated)
+                // ConstraintFollower.TrySolve has the same steps without the smoothing.
+                if (!record.TargetIsAnimated)
                 {
-                    result = follows ? Weigh(record.Settings.Rest, followed, record.Weight) : record.Settings.Rest;
+                    result = follows ? ConstraintFollower.Weigh(record.Settings.Rest, followed, record.Weight) : record.Settings.Rest;
                     result = Smooth(before, shown, result, smoothed, record.Settings);
                 }
                 else if (!follows) result = before;
@@ -111,7 +112,7 @@ namespace YanK.Yasp.Core
                     followed = Smooth(before, lastFollowed, followed, smoothed, record.Settings);
                     state.Followed = followed;
                     state.HasFollowed = followed.IsFinite;
-                    result = BlendWithAnimation(before, followed, record);
+                    result = ConstraintFollower.BlendWithAnimation(before, followed, record.Weight, record.Settings);
                 }
             }
 
@@ -130,48 +131,89 @@ namespace YanK.Yasp.Core
             Hierarchy.UpdateBranch(ref data, record.Target);
         }
 
-        // C5, C7. The offset of a position is along the axes of the parent, which also scales it. The one of a rotation is along those of
-        // the target.
-        private static LocalPose AddOffset(in SimData data, in ConstraintRecord record, LocalPose pose, in LocalPose offset)
+        // C17, C18. Changes the offsets so that the target is here, in the space of its parent. False, and nothing changes, if the sources
+        // don't lead it anywhere.
+        public static bool SetOffsets(
+            ref SimData data, in ConstraintRecord record, in WorldPose parent, in LocalPose wanted, ref ConstraintState state, ref SimErrors errors)
         {
-            if (record.Kind == ConstraintKind.Parent) return pose;
-            pose.Position += offset.Position;
-            pose.Rotation = math.normalize(math.mul(pose.Rotation, offset.Rotation));
-            if (record.Kind == ConstraintKind.Scale)
-                pose.Scale = ConstraintRules.AddScaleOffset(pose.Scale, offset.Scale, ConstraintFollower.LargestWeight(data, record));
-            return pose;
+            ConstraintFollower follower = Gather(data, record, false);
+            if (!(follower.Weights > 0f)) return false;
+            if (record.Kind != ConstraintKind.Parent)
+            {
+                LocalPose current = data.OutputLocal[record.Target];
+                if (!follower.TryFollow(record.Settings, record.Weight, parent, current, ref state.Direction, out LocalPose without, ref errors))
+                    return false;
+                LocalPose offset = state.Offset;
+                if (record.Kind == ConstraintKind.Position) offset.Position = wanted.Position - without.Position;
+                else if (record.Kind == ConstraintKind.Scale) offset.Scale = ConstraintRules.ScaleOffsetFor(wanted.Scale, without.Scale, follower.LargestWeight);
+                else offset.Rotation = math.normalize(math.mul(math.conjugate(without.Rotation), wanted.Rotation));
+                if (offset.IsFinite) state.Offset = offset;
+                return true;
+            }
+
+            // The target is this far away from the average of the sources, so every source gets that as its offset.
+            bool inLocalSpace = record.Settings.Has(ConstraintOptions.LocalSpace);
+            float3 position = wanted.Position;
+            quaternion rotation = wanted.Rotation;
+            if (!inLocalSpace)
+            {
+                WorldPose world = parent.Child(wanted);
+                position = world.Position;
+                rotation = world.Rotation;
+            }
+            float3 away = position - follower.Position;
+            for (int i = record.FirstSource; i < record.FirstSource + record.SourceCount; i++)
+            {
+                SourceRecord source = data.Sources[i];
+                LocalPose pose = ConstraintRules.ReadPose(data, source.Node, source.Late, source.LateChain, inLocalSpace);
+                quaternion back = math.conjugate(pose.Rotation);
+                var offset = new RigidTransform(math.normalize(math.mul(back, rotation)), math.rotate(back, away));
+                if (math.all(math.isfinite(offset.pos)) && math.all(math.isfinite(offset.rot.value))) data.SourceOffsets[i] = offset;
+            }
+            return true;
+        }
+
+        // The sources and the up node where they are now. Without their offsets, those of a parent constraint count as they are themselves.
+        private static ConstraintFollower Gather(in SimData data, in ConstraintRecord record, bool withOffsets = true)
+        {
+            bool inLocalSpace = record.Settings.Has(ConstraintOptions.LocalSpace);
+            var follower = new ConstraintFollower(record.Kind);
+            for (int i = record.FirstSource; i < record.FirstSource + record.SourceCount; i++)
+            {
+                SourceRecord source = data.Sources[i];
+                if (source.Weight == 0f) continue;
+                LocalPose pose = ConstraintRules.ReadPose(data, source.Node, source.Late, source.LateChain, inLocalSpace);
+                var place = new RigidTransform(pose.Rotation, pose.Position);
+                if (record.Kind == ConstraintKind.Scale) follower.AddScale(pose.Scale, source.Weight);
+                else if (record.Kind == ConstraintKind.Parent && withOffsets) follower.Add(place, source.Weight, data.SourceOffsets[i]);
+                else follower.Add(place, source.Weight);
+            }
+
+            if (!record.UsesUpNode) return follower;
+            if (record.UpNode >= 0)
+            {
+                LocalPose node = ConstraintRules.ReadPose(data, record.UpNode, record.UpLate, record.UpLateChain, false);
+                follower.SetUpNode(new RigidTransform(node.Rotation, node.Position));
+            }
+            else if (record.Settings.UpMode == UpMode.TowardNode && !inLocalSpace)
+            {
+                // C24. The zero point of the world, and not the one that positions are relative to here.
+                follower.SetUpNode(new RigidTransform(quaternion.identity, -data.Origin));
+            }
+            return follower;
         }
 
         // Steps 6 and 7. C15: in local space, also when the parent moves. Last is from the last frame, or what an earlier constraint has
         // made of that (C21). The shortest way from there also turns the axes that aren't selected.
         private static LocalPose Smooth(in LocalPose before, in LocalPose last, LocalPose result, float smoothed, in ConstraintSettings settings)
         {
-            result = KeepAxes(before, result, settings);
+            result = ConstraintFollower.KeepAxes(before, result, settings);
             if (smoothed >= 1f) return result;
             result.Position = math.lerp(last.Position, result.Position, smoothed);
             result.Rotation = ConstraintMath.Slerp(last.Rotation, result.Rotation, smoothed);
             result.Scale = math.lerp(last.Scale, result.Scale, smoothed);
-            return KeepAxes(before, result, settings);
+            return ConstraintFollower.KeepAxes(before, result, settings);
         }
-
-        // Without any weight, the animation stays exactly as it is.
-        private static LocalPose BlendWithAnimation(in LocalPose animated, in LocalPose followed, in ConstraintRecord record)
-        {
-            if (record.Weight == 0f) return animated;
-            return record.Weight == 1f ? followed : KeepAxes(animated, Weigh(animated, followed, record.Weight), record.Settings);
-        }
-
-        // C14.
-        private static LocalPose KeepAxes(in LocalPose before, in LocalPose result, in ConstraintSettings settings) => new LocalPose(
-            ConstraintRules.KeepAxes(before.Position, result.Position, settings.PositionAxes),
-            ConstraintRules.KeepAxes(before.Rotation, result.Rotation, settings.RotationAxes),
-            ConstraintRules.KeepAxes(before.Scale, result.Scale, settings.ScaleAxes));
-
-        // C13. Any weight, not only from 0 to 1.
-        private static LocalPose Weigh(in LocalPose rest, in LocalPose pose, float weight) => weight == 1f ? pose : new LocalPose(
-            math.lerp(rest.Position, pose.Position, weight),
-            weight >= 0f && weight < 1f ? math.nlerp(rest.Rotation, pose.Rotation, weight) : ConstraintMath.Slerp(rest.Rotation, pose.Rotation, weight),
-            math.lerp(rest.Scale, pose.Scale, weight));
 
         // C15. No time has passed if the time makes no sense.
         private static float SmoothedPart(float deltaTime, float seconds) =>

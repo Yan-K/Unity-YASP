@@ -664,6 +664,63 @@ public sealed class DragBone
 - **從某個姿勢接下去：** `SetResumePose` 給一個關節它現在顯示的 local 姿勢，`ResumeChain` 讓鏈在下一幀從那裡開始，沒有任何速度。關節要傳它在 `ChainDescription` 的 `Nodes` 裡的索引。NaN：不知道，那一部分就從輸入姿勢開始。`ResumeChain` 要在 `scene.Block.SetChainActive` 之後呼叫。
 - **搭車：** `SetMovementBase` 給鏈一個車子或電梯的姿勢，用世界座標。每一幀之前都要設。基準是描述裡的節點時傳它的節點，不是就傳 -1。`ClearMovementBase` 拿掉它。要換成另一個基準時，先呼叫 `ClearMovementBase`，在沒有基準的情況下跑一幀，再設新的。不然兩個基準之間的距離會讓骨頭擺動。
 
+### 只算一個 constraint
+
+`ConstraintFollower` 算出一個 constraint 的來源在某一幀把目標帶到哪裡，不需要 `SimScene`。模擬用的是同一份程式。可以在你自己的 job 裡用，有沒有 Burst 都行，也可以在任何執行緒上用。
+
+每一幀建立一個新的，加入來源，再呼叫 `TrySolve`。這個範例把一個物品從左手換到右手：
+
+```csharp
+using Unity.Burst;
+using Unity.Collections;
+using Unity.Jobs;
+using Unity.Mathematics;
+using YanK.Yasp.Core;
+
+[BurstCompile]
+public struct HandOver : IJobParallelFor
+{
+    // In the world.
+    [ReadOnly] public NativeArray<RigidTransform> LeftHand;
+    [ReadOnly] public NativeArray<RigidTransform> RightHand;
+    [ReadOnly] public NativeArray<float> LeftWeight;
+    [ReadOnly] public NativeArray<float> RightWeight;
+
+    // The local pose of the item in its own animation.
+    [ReadOnly] public NativeArray<LocalPose> Animated;
+
+    // Where the item is in the space of each hand.
+    public RigidTransform LeftOffset;
+    public RigidTransform RightOffset;
+
+    // What the item is below. WorldPose.Identity if it has no parent.
+    public WorldPose Parent;
+
+    [WriteOnly] public NativeArray<LocalPose> Results;
+
+    public void Execute(int frame)
+    {
+        var follower = new ConstraintFollower(ConstraintKind.Parent);
+        follower.Add(LeftHand[frame], LeftWeight[frame], LeftOffset);
+        follower.Add(RightHand[frame], RightWeight[frame], RightOffset);
+
+        ConstraintSettings settings = ConstraintSettings.Default;
+        settings.Options = ConstraintOptions.TargetIsAnimated;
+        SimErrors errors = SimErrors.None;
+        follower.TrySolve(settings, 1f, Parent, Animated[frame], out LocalPose result, ref errors);
+        Results[frame] = result;
+    }
+}
+```
+
+- **來源：** `Add` 給 Scale 以外的種類用，Scale 用 `AddScale`。只有 Parent 的每個來源有自己的偏移，其他種類用設定裡的 `Offset`。權重 0 的來源沒有影響。
+- **設定：** 從 `ConstraintSettings.Default` 開始改。沒有 `TargetIsAnimated` 時，constraint 和 `Rest` 混合，而不是和動畫混合。
+- **Aim 和 Look At** 的 `UpMode` 是 `TowardNode` 或 `NodeRotation` 時，要呼叫 `SetUpNode`。
+- **結果：** 目標的 local 姿勢。`Parent.Child(result)` 是它在世界裡的位置。constraint 不控制的部分維持動畫的樣子。
+- **沒有東西可以跟：** 權重全部是 0，或 Aim 沒有方向時，`TrySolve` 傳回 false。結果還是可以直接用，它是動畫的姿勢；沒有 `TargetIsAnimated` 時是靜止姿勢。
+- **同一個物件有好幾個 constraint：** 把上一個的結果當成下一個的動畫姿勢傳進去。
+- **不包含：** Smoothing Seconds、Hold In World 和 Rebake On Release，因為它們要看前面的幀。
+
 ### 全域 collider
 
 `GlobalColliders` 裝著任意數量的模擬共用的 collider，不用寫進它們的描述，例如別的角色的手。加入或移除一個，什麼都不用重建。

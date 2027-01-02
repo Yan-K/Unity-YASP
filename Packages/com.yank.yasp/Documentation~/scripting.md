@@ -664,6 +664,63 @@ public sealed class DragBone
 - **Going on from a pose:** `SetResumePose` gives a joint the local pose that it is shown in, and `ResumeChain` starts the chain from there in the next frame, without any speed. Pass the index that the joint has in the `Nodes` of its `ChainDescription`. NaN: not known, so that part starts from the input pose. Call `ResumeChain` after `scene.Block.SetChainActive`.
 - **Riding:** `SetMovementBase` gives a chain the pose of a car or an elevator, in world space. Set it before every frame. Pass the node of the base if it is one of the nodes of the description, or -1. `ClearMovementBase` takes it away. To change to another base, call `ClearMovementBase` and run one frame without any before you set the new one. Otherwise the way between the two swings the bones.
 
+### Calculate a single constraint
+
+`ConstraintFollower` calculates where the sources of one constraint lead its target in one frame, without a `SimScene`. The simulation uses the same code. It works in your own jobs, also with Burst, and on any thread.
+
+Make a new one for every frame, add the sources and call `TrySolve`. In this example, an item goes from the left hand to the right one:
+
+```csharp
+using Unity.Burst;
+using Unity.Collections;
+using Unity.Jobs;
+using Unity.Mathematics;
+using YanK.Yasp.Core;
+
+[BurstCompile]
+public struct HandOver : IJobParallelFor
+{
+    // In the world.
+    [ReadOnly] public NativeArray<RigidTransform> LeftHand;
+    [ReadOnly] public NativeArray<RigidTransform> RightHand;
+    [ReadOnly] public NativeArray<float> LeftWeight;
+    [ReadOnly] public NativeArray<float> RightWeight;
+
+    // The local pose of the item in its own animation.
+    [ReadOnly] public NativeArray<LocalPose> Animated;
+
+    // Where the item is in the space of each hand.
+    public RigidTransform LeftOffset;
+    public RigidTransform RightOffset;
+
+    // What the item is below. WorldPose.Identity if it has no parent.
+    public WorldPose Parent;
+
+    [WriteOnly] public NativeArray<LocalPose> Results;
+
+    public void Execute(int frame)
+    {
+        var follower = new ConstraintFollower(ConstraintKind.Parent);
+        follower.Add(LeftHand[frame], LeftWeight[frame], LeftOffset);
+        follower.Add(RightHand[frame], RightWeight[frame], RightOffset);
+
+        ConstraintSettings settings = ConstraintSettings.Default;
+        settings.Options = ConstraintOptions.TargetIsAnimated;
+        SimErrors errors = SimErrors.None;
+        follower.TrySolve(settings, 1f, Parent, Animated[frame], out LocalPose result, ref errors);
+        Results[frame] = result;
+    }
+}
+```
+
+- **Sources:** `Add` is for every kind but Scale, which has `AddScale`. Only Parent has an offset for each source. The others use the `Offset` of the settings. A source with the weight 0 makes no difference.
+- **Settings:** Start with `ConstraintSettings.Default`. Without `TargetIsAnimated`, the constraint blends with `Rest` instead of the animation.
+- **Aim and Look At** need `SetUpNode` when `UpMode` is `TowardNode` or `NodeRotation`.
+- **Result:** the local pose of the target. `Parent.Child(result)` is where it is in the world. What the constraint doesn't control stays as it is in the animation.
+- **Nothing to follow:** `TrySolve` returns false when all weights are 0 or an aim has no direction. You can use the result all the same. It is the animated pose, or the rest pose without `TargetIsAnimated`.
+- **Several constraints on one object:** pass the result of one as the animated pose of the next.
+- **Not included:** Smoothing Seconds, Hold In World and Rebake On Release, as they depend on the frames before.
+
 ### Global colliders
 
 `GlobalColliders` holds colliders that any number of simulations share, without having them in their descriptions, such as the hands of other characters. Adding or removing one builds nothing again.

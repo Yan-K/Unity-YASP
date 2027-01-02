@@ -191,19 +191,7 @@ namespace YanK.Yasp.Core
         }
 
         // What it changes.
-        public readonly PoseParts Parts
-        {
-            get
-            {
-                switch (Kind)
-                {
-                    case ConstraintKind.Position: return PoseParts.Position;
-                    case ConstraintKind.Scale: return PoseParts.Scale;
-                    case ConstraintKind.Parent: return PoseParts.Position | PoseParts.Rotation;
-                    default: return PoseParts.Rotation;
-                }
-            }
-        }
+        public readonly PoseParts Parts => ConstraintFollower.PartsOf(Kind);
 
         public readonly bool TargetIsAnimated => Settings.Has(ConstraintOptions.TargetIsAnimated);
 
@@ -214,7 +202,7 @@ namespace YanK.Yasp.Core
         internal readonly bool Reads => Active && Weight != 0f && !Settings.Has(ConstraintOptions.HoldInWorld);
 
         internal readonly bool UsesUpNode =>
-            (Kind == ConstraintKind.Aim || Kind == ConstraintKind.LookAt) && (Settings.UpMode == UpMode.NodeRotation || Settings.UpMode == UpMode.TowardNode);
+            ConstraintFollower.Aims(Kind) && (Settings.UpMode == UpMode.NodeRotation || Settings.UpMode == UpMode.TowardNode);
 
         // Whether it makes no difference to the order of tasks which of the two it is.
         internal readonly bool IsOrderedLike(in ConstraintRecord other) =>

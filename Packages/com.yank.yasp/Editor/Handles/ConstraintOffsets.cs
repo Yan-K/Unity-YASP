@@ -80,8 +80,9 @@ namespace YanK.Yasp.Editor
         // the sources isn't 1 (C7b). False if there is nothing to follow.
         public static bool TryGetScale(YaspScaleConstraint constraint, out Vector3 factor)
         {
-            bool found = TryFindLargestWeight(constraint, out float largest);
-            factor = found ? ConstraintRules.AddScaleOffset(1f, constraint.ScaleOffset, largest) : new float3(1f);
+            ConstraintFollower follower = Gather(constraint);
+            bool found = follower.Weights > 0f;
+            factor = found ? ConstraintRules.AddScaleOffset(1f, constraint.ScaleOffset, follower.LargestWeight) : new float3(1f);
             return found;
         }
 
@@ -89,8 +90,9 @@ namespace YanK.Yasp.Editor
         public static Vector3 OffsetFor(YaspScaleConstraint constraint, Vector3 factor)
         {
             Vector3 old = constraint.ScaleOffset;
-            if (!TryFindLargestWeight(constraint, out float largest)) return old;
-            Vector3 offset = ConstraintRules.ScaleOffsetFor(factor, 1f, largest);
+            ConstraintFollower follower = Gather(constraint);
+            if (!(follower.Weights > 0f)) return old;
+            Vector3 offset = ConstraintRules.ScaleOffsetFor(factor, 1f, follower.LargestWeight);
             return new Vector3(TidyScale(old.x, offset.x), TidyScale(old.y, offset.y), TidyScale(old.z, offset.z));
         }
 
@@ -110,31 +112,25 @@ namespace YanK.Yasp.Editor
         private static bool TryFollow(YaspPositionConstraint constraint, out Vector3 local)
         {
             local = Vector3.zero;
-            float3 sum = float3.zero;
-            float weights = 0f;
-            for (int i = 0; i < constraint.SourceCount; i++)
-            {
-                ConstraintSource source = constraint.ReadSource(i);
-                if (source.Transform == null) continue;
-                sum += source.Weight * (float3)(constraint.InLocalSpace ? source.Transform.localPosition : source.Transform.position);
-                weights += source.Weight;
-            }
-            if (weights <= 0f) return false;
-            local = ConstraintRules.AveragePosition(sum, weights);
+            ConstraintFollower follower = Gather(constraint);
+            if (!(follower.Weights > 0f)) return false;
+            local = follower.Position;
             if (!constraint.InLocalSpace) local = ToLocal(constraint, local);
             return true;
         }
 
-        // Like ConstraintFollower.LargestWeight. False if none of them has any weight.
-        private static bool TryFindLargestWeight(YaspConstraint constraint, out float largest)
+        // Only the positions and weights of the sources.
+        private static ConstraintFollower Gather(YaspConstraint constraint)
         {
-            largest = 0f;
+            var follower = new ConstraintFollower(constraint.Kind);
             for (int i = 0; i < constraint.SourceCount; i++)
             {
                 ConstraintSource source = constraint.ReadSource(i);
-                if (source.Transform != null) largest = Mathf.Max(largest, source.Weight);
+                if (source.Transform == null) continue;
+                float3 position = constraint.InLocalSpace ? source.Transform.localPosition : source.Transform.position;
+                follower.Add(new RigidTransform(quaternion.identity, position), source.Weight);
             }
-            return largest > 0f;
+            return follower;
         }
 
         // To about a hundredth of the value, as scales can be very small or large.

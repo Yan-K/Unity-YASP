@@ -597,10 +597,8 @@ namespace YanK.Yasp.Core
             ConstraintRecord record = _data.Constraints[constraint];
             ConstraintState state = _data.ConstraintStates[constraint];
             LocalPose pose = _data.OutputLocal[record.Target];
-            float weights = ConstraintFollower.SumWeights(_data, record);
             SimErrors errors = SimErrors.None;
-            bool follows = weights > 0f &&
-                ConstraintFollower.SetOffsets(ref _data, record, _data.ParentWorld(record.Target), pose, weights, ref state, ref errors);
+            bool follows = ConstraintSolver.SetOffsets(ref _data, record, _data.ParentWorld(record.Target), pose, ref state, ref errors);
 
             record.Settings.Rest = pose;
             record.Settings.Offset = state.Offset;
