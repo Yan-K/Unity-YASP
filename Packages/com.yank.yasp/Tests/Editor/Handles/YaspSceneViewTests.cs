@@ -1,12 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.RegularExpressions;
 using NUnit.Framework;
 using Unity.Mathematics;
 using UnityEngine;
-using UnityEngine.TestTools;
 using YanK.Yasp.Editor.Tests.Components;
+using YanK.Yasp.Tests;
 using Object = UnityEngine.Object;
 
 namespace YanK.Yasp.Editor.Tests.SceneHandles
@@ -75,7 +74,7 @@ namespace YanK.Yasp.Editor.Tests.SceneHandles
             List<Vector3> before = Draw(_original, true);
             Assert.AreSame(_original.Hair[1], YaspSceneView.Shown(_original.Hair[1]));
             Transform gone = New("Gone");
-            if (answer == "broken") LogAssert.Expect(LogType.Exception, new Regex("Not today"));
+            using var caught = new CaughtLog();
             ShowAs(obj => answer == "broken" ? throw new InvalidOperationException("Not today") : answer == "deleted" ? gone : null);
             if (answer == "deleted")
             {
@@ -84,6 +83,7 @@ namespace YanK.Yasp.Editor.Tests.SceneHandles
             }
             Assert.AreSame(_original.Hair[1], YaspSceneView.Shown(_original.Hair[1]));
             CollectionAssert.AreEqual(before, Draw(_original, true));
+            CollectionAssert.AreEqual(answer == "broken" ? new[] { "Not today" } : new string[0], caught.Messages);
         }
 
         // Dragged to a place in the world, and drawn there by the number that this writes.
@@ -221,23 +221,13 @@ namespace YanK.Yasp.Editor.Tests.SceneHandles
             Transform obj = New("Object"), other = New("Other"), first = New("First"), second = New("Second");
             ShowAs(_ => first);
             ShowAs(asked => asked == other ? second : throw new InvalidOperationException("Not today"));
-            int count = 0;
-            void Count(string message, string trace, LogType type) => count++;
-            Application.logMessageReceived += Count;
-            try
+            using var caught = new CaughtLog();
+            for (int i = 0; i < 3; i++)
             {
-                LogAssert.Expect(LogType.Exception, new Regex("Not today"));
-                for (int i = 0; i < 3; i++)
-                {
-                    Assert.AreSame(first, YaspSceneView.Shown(obj));
-                    Assert.AreSame(second, YaspSceneView.Shown(other));
-                }
+                Assert.AreSame(first, YaspSceneView.Shown(obj));
+                Assert.AreSame(second, YaspSceneView.Shown(other));
             }
-            finally
-            {
-                Application.logMessageReceived -= Count;
-            }
-            Assert.AreEqual(1, count);
+            CollectionAssert.AreEqual(new[] { "Not today" }, caught.Messages);
         }
 
         [Test]

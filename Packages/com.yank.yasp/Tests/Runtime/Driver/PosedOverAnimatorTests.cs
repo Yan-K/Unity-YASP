@@ -39,6 +39,7 @@ namespace YanK.Yasp.Tests.Driver
             var read = new List<Quaternion>();
             void Look(string from)
             {
+                if (twin.Hair[1] == null) return;   // the frame in which CleanUp destroys it still runs to its end
                 log.Add(from);
                 read.Add(twin.Hair[1].localRotation);
             }
