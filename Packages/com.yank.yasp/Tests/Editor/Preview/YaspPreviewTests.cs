@@ -1,14 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.RegularExpressions;
 using NUnit.Framework;
 using Unity.Mathematics;
 using UnityEditor;
 using UnityEngine;
-using UnityEngine.TestTools;
 using YanK.Yasp.Core;
 using YanK.Yasp.Editor.Tests.Components;
+using YanK.Yasp.Tests;
 using Object = UnityEngine.Object;
 
 namespace YanK.Yasp.Editor.Tests.Preview
@@ -266,16 +265,16 @@ namespace YanK.Yasp.Editor.Tests.Preview
             Show();
             YaspPreview.Changed += Fail;
             YaspPreview.Changed += Hear;
+            using var caught = new CaughtLog();
             try
             {
-                LogAssert.Expect(LogType.Exception, new Regex("Not today"));
                 IDisposable pause = Pause("Pose Tool");
                 Assert.AreEqual(1, count);
                 AssertPaused();
-                LogAssert.Expect(LogType.Exception, new Regex("Not today"));
                 pause.Dispose();
                 Assert.AreEqual(2, count);
                 AssertRuns();
+                CollectionAssert.AreEqual(new[] { "Not today", "Not today" }, caught.Messages);
             }
             finally
             {

@@ -11,7 +11,7 @@ namespace YanK.Yasp.Editor
 {
     // Simulates everything below one object at the top of a scene, with the same blocks as the driver. Nothing in Edit Mode tells when
     // components are enabled, so this looks at them in every frame. Nobody else hears about it: ChainOutputs stay 0, no Animator gets
-    // any, and AfterSimulate isn't called.
+    // any, and BeforeSimulate and AfterSimulate aren't called.
     internal sealed class PreviewSimulation : IDisposable
     {
         private readonly SceneRoot _root;
