@@ -1,7 +1,7 @@
 {
   "name": "com.yank.yasp",
   "displayName": "YASP",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "unity": "2022.3",
   "description": "Bone physics and constraints for Unity. Hair, skirts and tails swing, and objects follow others.",
   "license": "MIT",
