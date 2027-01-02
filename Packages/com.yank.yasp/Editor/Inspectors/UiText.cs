@@ -255,7 +255,7 @@ namespace YanK.Yasp.Editor
             "Radius is 0 along the whole chain, so it goes through global colliders. Make it larger, or switch off Global Colliders.";
         public const string SetRadius = "Set Radius";
         public const string SetRadiusTooltip = "Sets it to a fifth of the average bone length";
-        public const string Loop = "These follow each other in a circle, so one of them is always a frame late. Remove a source, collider or up object from one.";
+        public const string Loop = "These follow each other in a circle, so one of them can’t be right while all of them are on. Remove a source, collider or up object from one.";
         public const string OwnLoop = "This follows an object that it moves itself, so it can’t see where that ends up. Choose another object to follow.";
         public const string UnusedCollider = "No chain has this collider in its Colliders and it isn't Global, so nothing collides with it. Add it to a chain, or switch on Global.";
 

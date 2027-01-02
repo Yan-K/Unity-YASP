@@ -183,7 +183,7 @@ namespace YanK.Yasp.Core
             set => _upLate = value ? (byte)1 : (byte)0;
         }
 
-        // It moves one of its sources or its up node, as that is the target or below it.
+        // It moves one of its sources or its up node, as that is the target or below it. Only one that counts, see SimLayout.Sort.
         public bool FollowsItself
         {
             readonly get => _followsItself != 0;
@@ -206,6 +206,19 @@ namespace YanK.Yasp.Core
         }
 
         public readonly bool TargetIsAnimated => Settings.Has(ConstraintOptions.TargetIsAnimated);
+
+        // Whether it does anything to its target. Without any weight, the animation stays as it is.
+        internal readonly bool Moves => Active && !(Weight == 0f && TargetIsAnimated && !Settings.Has(ConstraintOptions.HoldInWorld));
+
+        // Whether it makes a difference to the target where the sources are, as far as they have a weight themselves.
+        internal readonly bool Reads => Active && Weight != 0f && !Settings.Has(ConstraintOptions.HoldInWorld);
+
+        internal readonly bool UsesUpNode =>
+            (Kind == ConstraintKind.Aim || Kind == ConstraintKind.LookAt) && (Settings.UpMode == UpMode.NodeRotation || Settings.UpMode == UpMode.TowardNode);
+
+        // Whether it makes no difference to the order of tasks which of the two it is.
+        internal readonly bool IsOrderedLike(in ConstraintRecord other) =>
+            Active == other.Active && Moves == other.Moves && Reads == other.Reads && UsesUpNode == other.UsesUpNode;
 
         // See ConstraintDescription.
         public bool HasEmptySources

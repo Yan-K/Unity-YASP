@@ -17,6 +17,10 @@ namespace YanK.Yasp.Core
         private bool _firstFrame = true;
         private bool _ignoreMovement;
 
+        // Only with loops, or else null. What was switched on or off since the last frame can change the order of their tasks.
+        private readonly SimLayout _layout;
+        private bool _orderChanged = true;
+
         // Throws ArgumentException when the description makes no sense. Nothing is allocated in that case.
         public SimBlock(SimDescription description, float3 origin = default)
         {
@@ -25,6 +29,7 @@ namespace YanK.Yasp.Core
             _jointIndices = layout.JointIndices;
             Loops = layout.Loops;
             SharedNodes = layout.SharedNodes;
+            if (Loops.Count > 0) _layout = layout;
             _structure = new SimStructure(description);
             _globals = new BlockGlobals(layout.Chains.Length);
             _data = new SimData
@@ -79,7 +84,7 @@ namespace YanK.Yasp.Core
         public int NodeCount => _data.Nodes.Length;
 
         // For hints in the Inspector. Nothing is wrong with these, but they may not be what was meant.
-        // The tasks of a loop are a range of Data.Tasks.
+        // Before the first frame, the tasks of a loop are a range of Data.Tasks. After that, their order is the one for what is on.
         public IReadOnlyList<TaskLoop> Loops { get; }
         public IReadOnlyList<SharedNode> SharedNodes { get; }
 
@@ -160,6 +165,7 @@ namespace YanK.Yasp.Core
             Complete();
             ChainRecord record = _data.Chains[chain];
             if (active && !record.Active) RestartChain(chain);
+            _orderChanged |= active != record.Active;
             record.Active = active;
             _data.Chains[chain] = record;
         }
@@ -468,6 +474,7 @@ namespace YanK.Yasp.Core
         {
             Complete();
             ColliderRecord record = _data.Colliders[collider];
+            _orderChanged |= active != record.Active;
             record.Active = active;
             _data.Colliders[collider] = record;
         }
@@ -477,7 +484,7 @@ namespace YanK.Yasp.Core
             Complete();
             ConstraintRecord record = _data.Constraints[constraint];
             record.Active = active;
-            _data.Constraints[constraint] = record;
+            SetConstraint(constraint, record);
             FindConstrainedParts(record.Target);
             if (active) return;
 
@@ -486,6 +493,13 @@ namespace YanK.Yasp.Core
             state.Direction = float3.zero;
             state.HasFollowed = false;
             _data.ConstraintStates[constraint] = state;
+        }
+
+        // For everything in it that can decide the order in a loop.
+        private void SetConstraint(int constraint, in ConstraintRecord record)
+        {
+            _orderChanged |= !record.IsOrderedLike(_data.Constraints[constraint]);
+            _data.Constraints[constraint] = record;
         }
 
         private void FindConstrainedParts(int node)
@@ -528,7 +542,7 @@ namespace YanK.Yasp.Core
             Complete();
             ConstraintRecord record = _data.Constraints[constraint];
             record.Weight = weight;
-            _data.Constraints[constraint] = record;
+            SetConstraint(constraint, record);
         }
 
         // Can be called before every frame. Offsets that RebakeOnRelease has changed stay until these are set to something else.
@@ -539,7 +553,7 @@ namespace YanK.Yasp.Core
             LocalPose offset = record.Settings.Offset;
             bool wasAnimated = record.TargetIsAnimated;
             record.Settings = settings.Normalized;
-            _data.Constraints[constraint] = record;
+            SetConstraint(constraint, record);
             if (record.TargetIsAnimated != wasAnimated) FindConstrainedParts(record.Target);
             if (offset.Equals(record.Settings.Offset)) return;
             ConstraintState state = _data.ConstraintStates[constraint];
@@ -551,6 +565,7 @@ namespace YanK.Yasp.Core
         {
             int index = SourceIndex(constraint, source);
             SourceRecord record = _data.Sources[index];
+            _orderChanged |= (weight == 0f) != (record.Weight == 0f);
             record.Weight = weight;
             _data.Sources[index] = record;
         }
@@ -746,8 +761,25 @@ namespace YanK.Yasp.Core
             _data = default;
         }
 
+        // Every task of a loop after those that it needs now, so that nothing is late while only a part of the loop is on.
+        private void SortLoops()
+        {
+            _orderChanged = false;
+            _data.Chains.CopyTo(_layout.Chains);
+            _data.ChainColliders.CopyTo(_layout.ChainColliders);
+            _data.Constraints.CopyTo(_layout.Constraints);
+            _data.Sources.CopyTo(_layout.Sources);
+            _data.Colliders.CopyTo(_layout.Colliders);
+            _layout.Sort();
+            _data.Tasks.CopyFrom(_layout.Tasks);
+            _data.ChainColliders.CopyFrom(_layout.ChainColliders);
+            _data.Constraints.CopyFrom(_layout.Constraints);
+            _data.Sources.CopyFrom(_layout.Sources);
+        }
+
         internal BeginFrameJob BeginFrame(float deltaTime = 0f)
         {
+            if (_orderChanged && _layout != null) SortLoops();
             _data.Globals = _globals.Prepare();
             var job = new BeginFrameJob { Data = _data, FirstFrame = _firstFrame, IgnoreMovement = _ignoreMovement, DeltaTime = deltaTime };
             _firstFrame = false;

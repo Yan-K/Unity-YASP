@@ -35,6 +35,7 @@ Constraints:
 
 - Animations can only change the first 16 sources.
 - When a source passes straight above or below the object of an Aim or Look At constraint, the object can turn around suddenly. See [Aim](constraints.md#aim).
+- When three or more constraints follow each other in a circle and the weights of all of them are above 0 for a while, like when one fades out while another one fades in, an object can jump in the first or the last frame of that. See [Constraints and chains](order-and-teleports.md#constraints-and-chains).
 
 Characters that nobody sees:
 

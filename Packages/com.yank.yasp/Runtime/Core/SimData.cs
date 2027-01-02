@@ -7,7 +7,8 @@ namespace YanK.Yasp.Core
     // Positions in World, PreviousWorld, Clocks, States, Grabs and ConstraintStates are relative to Origin.
     public struct SimData
     {
-        // Set when the block is built. Only Active, the weights, rest poses and the settings change afterwards, between frames.
+        // Set when the block is built. Only Active, the weights, rest poses and the settings change afterwards, between frames. With loops also the
+        // order of Tasks and what is Late, when the next frame is scheduled.
         [ReadOnly] public NativeArray<NodeRecord> Nodes;
         [ReadOnly] public NativeArray<LocalPose> RestLocal;
         [ReadOnly] public NativeArray<ChainRecord> Chains;

@@ -95,7 +95,7 @@ namespace YanK.Yasp.Editor.Tests
             rig.Description.Nodes[FirstSource].Parent = rig.Description.Nodes.Count;
             int root = rig.Description.Nodes.Count;
             rig.Description.Nodes.Add(new NodeDescription { Parent = Target, Rest = At(0f, 1f, 0f) });
-            var chain = new ChainDescription { Active = false };
+            var chain = new ChainDescription();
             chain.Nodes.AddRange(new[] { root, FirstSource });
             rig.Description.Chains.Add(chain);
             SimBlock block = rig.Scene.Block;

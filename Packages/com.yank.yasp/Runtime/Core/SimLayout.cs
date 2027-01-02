@@ -26,6 +26,7 @@ namespace YanK.Yasp.Core
         public readonly Island[] Islands;
         public readonly TaskLoop[] Loops;
         public readonly SharedNode[] SharedNodes;
+        private readonly TaskGraph _graph;
 
         public SimLayout(SimDescription description)
         {
@@ -59,22 +60,41 @@ namespace YanK.Yasp.Core
                 Constraints[i] = AddConstraint(description.Constraints[i], i, sources);
             Sources = sources.ToArray();
 
-            var graph = new TaskGraph(this, description);
-            Tasks = graph.Tasks;
-            Islands = graph.Islands;
-            Loops = graph.Loops;
-            SharedNodes = graph.SharedNodes;
-            for (int i = 0; i < graph.LateSources.Length; i++)
+            _graph = new TaskGraph(this, description);
+            Tasks = _graph.Tasks;
+            Islands = _graph.Islands;
+            Loops = _graph.Loops;
+            SharedNodes = _graph.SharedNodes;
+            MarkLateReads();
+        }
+
+        // Only with Loops. The order of Tasks for what is active in the records now and has a weight. See TaskGraph.Sort.
+        public void Sort()
+        {
+            _graph.Sort();
+            for (int i = 0; i < Sources.Length; i++) Sources[i].Late = false;
+            for (int i = 0; i < Constraints.Length; i++)
             {
-                Sources[graph.LateSources[i]].Late = true;
-                Sources[graph.LateSources[i]].LateChain = graph.LateSourceChains[i];
+                Constraints[i].UpLate = false;
+                Constraints[i].FollowsItself = FollowsItself(Constraints[i]);
             }
-            for (int i = 0; i < graph.LateUpNodes.Length; i++)
+            for (int i = 0; i < ChainColliders.Length; i++) ChainColliders[i].Late = false;
+            MarkLateReads();
+        }
+
+        private void MarkLateReads()
+        {
+            for (int i = 0; i < _graph.LateSources.Count; i++)
             {
-                Constraints[graph.LateUpNodes[i]].UpLate = true;
-                Constraints[graph.LateUpNodes[i]].UpLateChain = graph.LateUpNodeChains[i];
+                Sources[_graph.LateSources[i]].Late = true;
+                Sources[_graph.LateSources[i]].LateChain = _graph.LateSourceChains[i];
             }
-            foreach (int i in graph.LateColliders) ChainColliders[i].Late = true;
+            for (int i = 0; i < _graph.LateUpNodes.Count; i++)
+            {
+                Constraints[_graph.LateUpNodes[i]].UpLate = true;
+                Constraints[_graph.LateUpNodes[i]].UpLateChain = _graph.LateUpNodeChains[i];
+            }
+            foreach (int i in _graph.LateColliders) ChainColliders[i].Late = true;
         }
 
         private ChainRecord AddChain(ChainDescription chain, int index, List<JointRecord> joints, List<int> jointIndices, List<ChainColliderRecord> colliders)
@@ -171,6 +191,15 @@ namespace YanK.Yasp.Core
                 });
             }
             return record;
+        }
+
+        // With the sources that have a weight now.
+        private bool FollowsItself(in ConstraintRecord constraint)
+        {
+            bool follows = constraint.UsesUpNode && IsMovedBy(constraint.Target, constraint.UpNode);
+            for (int i = constraint.FirstSource; i < constraint.FirstSource + constraint.SourceCount; i++)
+                follows |= Sources[i].Weight != 0f && IsMovedBy(constraint.Target, Sources[i].Node);
+            return follows;
         }
 
         private bool IsMovedBy(int target, int node) => node >= target && node < Nodes[target].SubtreeEnd;

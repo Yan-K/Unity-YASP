@@ -4,8 +4,8 @@ namespace YanK.Yasp.Core
 {
     // Groups the vertices that depend on each other, directly or through others (Tarjan's algorithm for strongly connected
     // components). A vertex that isn't in a loop gets a group of its own. The time it takes grows with the number of
-    // dependencies, not with its square.
-    internal sealed class Components
+    // dependencies, not with its square. A struct like the sorters, so that sorting again leaves nothing for the garbage collector.
+    internal readonly struct Components
     {
         public readonly int Count;
 
@@ -34,6 +34,7 @@ namespace YanK.Yasp.Core
             int[] next = work.Rent(graph.VertexCount, 0);
 
             Of = work.Rent(graph.VertexCount, kNone);
+            Count = 0;
             for (int start = 0; start < graph.TaskCount; start++)
             {
                 int entered = reached[start] == kNone ? start : kNone;

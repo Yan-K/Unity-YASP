@@ -119,9 +119,9 @@ namespace YanK.Yasp.Editor.Tests
             }
         }
 
-        // Single values, which the test above doesn't see.
+        // Single values, which the test above doesn't see. The order of the tasks only depends on settings, so it isn't in SimState.
         [TestCase(typeof(SimData), "Globals Origin StepRule JumpDistance")]
-        [TestCase(typeof(SimBlock), "_nodeIndices _jointIndices _structure _data _running _firstFrame _ignoreMovement _globals Loops SharedNodes")]
+        [TestCase(typeof(SimBlock), "_nodeIndices _jointIndices _structure _data _running _firstFrame _ignoreMovement _layout _orderChanged _globals Loops SharedNodes")]
         [TestCase(typeof(SimScene), "_useJobs Block")]
         public void EveryFieldIsKnown(Type type, string known)
         {

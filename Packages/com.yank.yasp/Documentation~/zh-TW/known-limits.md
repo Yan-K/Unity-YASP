@@ -35,6 +35,7 @@ Constraint：
 
 - 動畫只能改前 16 個來源。
 - 來源經過 Aim 或 Look At constraint 的物件正上方或正下方時，物件可能突然轉一圈。見 [Aim](constraints.md#aim)。
+- 三個以上的 constraint 繞成一圈互相跟隨，而且有一段時間權重全部大於 0 時，例如一個淡出、另一個同時淡入，物件在這段時間的第一幀或最後一幀可能會跳一下。見[Constraint 和鏈](order-and-teleports.md#constraint-和鏈)。
 
 沒有人看到的角色：
 

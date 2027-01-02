@@ -369,6 +369,136 @@ namespace YanK.Yasp.Editor.Tests
             }
         }
 
+        // Each of the three needs the next one, and the last one needs the first. One is off or has no weight.
+        [TestCase("active", 0, "constraint 0, constraint 2, constraint 1")]
+        [TestCase("active", 1, "constraint 0, constraint 1, constraint 2")]
+        [TestCase("active", 2, "constraint 1, constraint 0, constraint 2")]
+        [TestCase("weight", 0, "constraint 0, constraint 2, constraint 1")]
+        [TestCase("weight", 1, "constraint 1, constraint 0, constraint 2")]
+        [TestCase("weight", 2, "constraint 2, constraint 1, constraint 0")]
+        [TestCase("source", 0, "constraint 0, constraint 2, constraint 1")]
+        [TestCase("source", 1, "constraint 1, constraint 0, constraint 2")]
+        [TestCase("source", 2, "constraint 2, constraint 1, constraint 0")]
+        public void WhatIsOffIsNoReasonToWait(string way, int off, string expected)
+        {
+            SimDescription description = Describe(-1, 0, 0, 0);
+            for (int i = 0; i < 3; i++) AddConstraint(description, i + 1, (i + 1) % 3 + 1);
+            var layout = new SimLayout(description);
+            string before = Names(layout.Tasks);
+            switch (way)
+            {
+                case "active": layout.Constraints[off].Active = false; break;
+                case "weight": layout.Constraints[off].Weight = 0f; break;
+                case "source": layout.Sources[off].Weight = 0f; break;
+            }
+            layout.Sort();
+            Assert.AreEqual(expected, Names(layout.Tasks));
+            for (int i = 0; i < 3; i++) Assert.IsFalse(i != off && layout.Sources[i].Late, $"Constraint {i}");
+            layout.Constraints[off].Active = true;
+            layout.Constraints[off].Weight = layout.Sources[off].Weight = 1f;
+            layout.Sort();
+            Assert.AreEqual(before, Names(layout.Tasks));
+            Assert.AreEqual(1, layout.Sources.Count(source => source.Late));
+        }
+
+        // Without any weight and with an animated target, it changes nothing. But it still looks at its sources for its smoothing.
+        [Test]
+        public void NothingWaitsForAConstraintThatLeavesTheAnimationAlone([Values(0, 1)] int off)
+        {
+            SimDescription description = Describe(-1, 0, 0);
+            AddConstraint(description, 1, 2);
+            AddConstraint(description, 2, 1);
+            foreach (ConstraintDescription constraint in description.Constraints) constraint.Settings.Options = ConstraintOptions.TargetIsAnimated;
+            description.Constraints[off].Weight = 0f;
+            var layout = new SimLayout(description);
+            layout.Sort();
+            Assert.AreEqual($"constraint {1 - off}, constraint {off}", Names(layout.Tasks));
+            Assert.IsEmpty(layout.Sources.Where(source => source.Late));
+        }
+
+        [TestCase(3, 3)]
+        [TestCase(6, 2)]
+        [TestCase(12, 1)]
+        [TestCase(24, 2)]
+        public void RandomGraphsFollowTheRulesForWhatIsOn(int taskCount, int readCount)
+        {
+            int sorted = 0;
+            for (uint seed = 1; seed <= 200; seed++)
+            {
+                SimDescription description = RandomDescription(seed, taskCount, readCount);
+                foreach (ConstraintDescription constraint in description.Constraints.Where(constraint => constraint.UpNode >= 0))
+                {
+                    constraint.Kind = ConstraintKind.Aim;
+                    constraint.Settings.UpMode = UpMode.TowardNode;
+                }
+                var layout = new SimLayout(description);
+                if (layout.Loops.Length == 0) continue;
+                sorted++;
+                SimLayout untouched = new SimLayout(description), other = new SimLayout(description);
+                var random = new Random(seed);
+                for (int round = 0; round < 4; round++)
+                {
+                    Switch(layout, seed, ref random);
+                    layout.Sort();
+                    var graph = new TaskGraph(other, description);
+                    CopyRecords(layout, other);
+                    graph.Sort();
+                    try
+                    {
+                        new ExpectedOrder(layout, description, true).Check(graph);
+                    }
+                    catch (AssertionException e)
+                    {
+                        throw new AssertionException($"Seed {seed}, round {round}: {e.Message}", e);
+                    }
+
+                    // The order is right for everything there, so it never changes.
+                    foreach (Island island in graph.Islands)
+                    {
+                        if (graph.Loops.Any(loop => loop.FirstTask >= island.FirstTask && loop.FirstTask < island.FirstTask + island.TaskCount)) continue;
+                        string Of(SimTask[] tasks) => Names(tasks.Skip(island.FirstTask).Take(island.TaskCount));
+                        Assert.AreEqual(Of(untouched.Tasks), Of(layout.Tasks), $"Seed {seed}, round {round}");
+                    }
+
+                    // What was on before makes no difference.
+                    Assert.AreEqual(Names(graph.Tasks), Names(layout.Tasks), $"Seed {seed}, round {round}");
+                }
+
+                CopyRecords(untouched, layout);
+                layout.Sort();
+                Assert.AreEqual(Names(untouched.Tasks), Names(layout.Tasks), $"Seed {seed}, with everything on");
+                AssertSame(untouched.Sources.Select(source => (source.Late, source.LateChain)).ToArray(), layout.Sources.Select(source => (source.Late, source.Late ? source.LateChain : 0)).ToArray());
+                AssertSame(untouched.Constraints.Select(constraint => constraint.UpLate).ToArray(), layout.Constraints.Select(constraint => constraint.UpLate).ToArray());
+                AssertSame(untouched.ChainColliders.Select(collider => collider.Late).ToArray(), layout.ChainColliders.Select(collider => collider.Late).ToArray());
+            }
+            Assert.Greater(sorted, 20);
+        }
+
+        private static void Switch(SimLayout layout, uint seed, ref Random random)
+        {
+            // From nearly everything on to nearly everything off.
+            int chance = 2 + (int)(seed % 5);
+            for (int i = 0; i < layout.Chains.Length; i++) layout.Chains[i].Active = random.NextInt(chance) > 0;
+            for (int i = 0; i < layout.Colliders.Length; i++) layout.Colliders[i].Active = random.NextInt(chance) > 0;
+            for (int i = 0; i < layout.Sources.Length; i++) layout.Sources[i].Weight = random.NextInt(chance) > 0 ? 0.5f : 0f;
+            for (int i = 0; i < layout.Constraints.Length; i++)
+            {
+                layout.Constraints[i].Kind = (ConstraintKind)random.NextInt(6);
+                layout.Constraints[i].Active = random.NextInt(chance) > 0;
+                layout.Constraints[i].Weight = random.NextInt(chance) > 0 ? 0.5f : 0f;
+                layout.Constraints[i].Settings.Options = (random.NextBool() ? ConstraintOptions.TargetIsAnimated : 0) | (random.NextInt(5) == 0 ? ConstraintOptions.HoldInWorld : 0);
+                layout.Constraints[i].Settings.UpMode = (UpMode)random.NextInt(5);
+            }
+        }
+
+        private static void CopyRecords(SimLayout from, SimLayout to)
+        {
+            from.Chains.CopyTo(to.Chains, 0);
+            from.Colliders.CopyTo(to.Colliders, 0);
+            from.Sources.CopyTo(to.Sources, 0);
+            from.Constraints.CopyTo(to.Constraints, 0);
+        }
+
         [Test]
         public void OrderOfTheDescriptionDoesNotMatter()
         {
@@ -448,9 +578,9 @@ namespace YanK.Yasp.Editor.Tests
             AssertSame(a.Islands, b.Islands);
             AssertSame(a.Loops, b.Loops);
             AssertSame(a.SharedNodes, b.SharedNodes);
-            AssertSame(a.LateSources, b.LateSources);
-            AssertSame(a.LateUpNodes, b.LateUpNodes);
-            AssertSame(a.LateColliders, b.LateColliders);
+            AssertSame(a.LateSources.ToArray(), b.LateSources.ToArray());
+            AssertSame(a.LateUpNodes.ToArray(), b.LateUpNodes.ToArray());
+            AssertSame(a.LateColliders.ToArray(), b.LateColliders.ToArray());
         }
 
         // Assert looks at every item, which is slow, so it only gets lists that differ.

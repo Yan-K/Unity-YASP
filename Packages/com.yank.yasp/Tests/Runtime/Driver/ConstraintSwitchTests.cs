@@ -116,6 +116,75 @@ namespace YanK.Yasp.Tests.Driver
             }
         }
 
+        // What switches one of several that follow each other in a circle.
+        public enum TurnSwitch
+        {
+            Active,
+            Component,
+            Weight,
+            SourceWeight
+        }
+
+        // Two of three follow the next one at a time, and the last one of them follows its own animation or guide. So nothing is late, also in
+        // the frame where they change places.
+        [Test]
+        public void ThreeThatTakeTurnsAreNeverLate([Values] TurnSwitch way, [Values] bool sameRoot, [NUnit.Framework.Range(0, 2)] int start)
+        {
+            Transform Root(string name) => New(name, sameRoot ? _top : null);
+            var objects = new Transform[3];
+            var guides = new Transform[3];
+            var constraints = new YaspPositionConstraint[3];
+            for (int i = 0; i < 3; i++)
+            {
+                objects[i] = Root("Object " + i);
+                guides[i] = New("Guide " + i);
+            }
+            for (int k = 0; k < 3; k++)
+            {
+                int i = (start + k) % 3;
+                constraints[i] = objects[i].gameObject.AddComponent<YaspPositionConstraint>();
+                constraints[i].ObjectIsAnimated = true;
+                constraints[i].PositionOffset = new Vector3(0f, 0.5f, 0.1f * i);
+                constraints[i].Sources.Add(new ConstraintSource(objects[(i + 1) % 3]));
+                if (way == TurnSwitch.SourceWeight) constraints[i].Sources.Add(new ConstraintSource(guides[i], 0f));
+            }
+            for (int frame = 0; frame < 45; frame++)
+            {
+                int off = frame / 5 % 3;
+                for (int i = 0; i < 3; i++)
+                {
+                    objects[i].localPosition = new Vector3(2f * i, 0.02f * frame, 0f);
+                    guides[i].localPosition = new Vector3(2f * i, 3f, 0.02f * frame);
+                    bool isOn = i != off;
+                    switch (way)
+                    {
+                        case TurnSwitch.Active:
+                            constraints[i].Active = isOn;
+                            break;
+                        case TurnSwitch.Component:
+                            constraints[i].enabled = isOn;
+                            break;
+                        case TurnSwitch.Weight:
+                            constraints[i].Weight = isOn ? 1f : 0f;
+                            break;
+                        case TurnSwitch.SourceWeight:
+                            constraints[i].Sources[0] = new ConstraintSource(objects[(i + 1) % 3], isOn ? 1f : 0f);
+                            constraints[i].Sources[1] = new ConstraintSource(guides[i], isOn ? 0f : 1f);
+                            break;
+                    }
+                }
+                Vector3 expected = way == TurnSwitch.SourceWeight ? guides[off].position + constraints[off].PositionOffset : objects[off].position;
+                YaspSimulation.Simulate(kStep);
+                AssertSame(expected, objects[off].position, $"Frame {frame}, the one that leads:");
+                for (int k = 2; k > 0; k--)
+                {
+                    int i = (off + k) % 3;
+                    expected += constraints[i].PositionOffset;
+                    AssertSame(expected, objects[i].position, $"Frame {frame}, object {i}:");
+                }
+            }
+        }
+
         // C16 and C19. It holds the target where it was held before, and not where that is then.
         [Test]
         public void HoldsTheTargetAgain([Values] Switch way, [Values] Meanwhile meanwhile)

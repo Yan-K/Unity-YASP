@@ -7,6 +7,9 @@ namespace YanK.Yasp.Core
     // Why one thing has to run before another. In a loop, the first kinds are the first to be ignored.
     internal enum DependencyKind
     {
+        // It makes no difference now, such as a source without any weight. Never in what is sorted as a loop, see DropIdle.
+        Idle,
+
         // Moves a source, collider or what defines up. Reading one too early only makes the result late.
         Read,
 
@@ -27,13 +30,14 @@ namespace YanK.Yasp.Core
     // when its physics starts from there. Two constraints or two chains run in Inspector order.
     // This also holds where the hierarchy asks for the opposite: a constraint on a bone in the middle of a chain doesn't wait for the
     // chain, although that moves its parent.
+    //
+    // Find can be called again when something was switched on or off.
     internal sealed class TaskDependencies
     {
         public readonly int TaskCount;
         public readonly int VertexCount;
 
         private readonly SimLayout _layout;
-        private readonly WorkArrays _work;
 
         // Chains first, then constraints.
         private readonly int[] _taskIds;
@@ -42,54 +46,49 @@ namespace YanK.Yasp.Core
         private readonly int[] _inspectorOrder;
         private readonly int[] _inspectorPlaces;
 
+        // The tasks in the order in which they write to the same node.
+        private readonly int[] _writeOrder;
+
+        // Everything from here on is from Find.
+        private WorkArrays _work;
+        private bool _onlyUsed;
+
         // The closest node that something writes to, starting with the node itself. -1 if there is none.
-        private readonly int[] _writtenAbove;
+        private int[] _writtenAbove;
 
         // The tasks that write to a node are next to each other in _writers, in the order they run.
-        private readonly int[] _firstWriter;
-        private readonly int[] _writers;
+        private int[] _firstWriter;
+        private int[] _writers;
 
         // For a node that something writes to, the closest one above that isn't written by exactly the same tasks. -1 if there is
         // none. Without this, every task below a long chain would have to go through all of its joints.
-        private readonly int[] _otherWritersAbove;
+        private int[] _otherWritersAbove;
 
         // For each joint and then each constraint, its place in _writers.
-        private readonly int[] _places;
+        private int[] _places;
 
         // The chains among the writers of a node, from the last one back.
-        private readonly int[] _lastChain;
-        private readonly int[] _previousChain;
+        private int[] _lastChain;
+        private int[] _previousChain;
 
         // Chains that the task in this array doesn't wait for, because they share a node and it goes first there.
-        private readonly int[] _ignoredBy;
+        private int[] _ignoredBy;
 
         // The dependencies of a vertex are next to each other. The lowest two bits are the kind.
-        private readonly int[] _firstDependency;
+        private int[] _firstDependency;
         private int[] _dependencies;
         private int _dependencyCount;
+        private bool _hasIdle;
 
-        public TaskDependencies(SimLayout layout, SimDescription description, WorkArrays work)
+        public TaskDependencies(SimLayout layout, SimDescription description)
         {
             _layout = layout;
-            _work = work;
-            int nodes = layout.Nodes.Length;
-            int writes = layout.Joints.Length + layout.Constraints.Length;
             TaskCount = layout.Chains.Length + layout.Constraints.Length;
-            VertexCount = TaskCount + nodes;
-
-            _taskIds = work.Rent(TaskCount, 0);
-            _inspectorOrder = work.Rent(TaskCount, 0);
-            _inspectorPlaces = work.Rent(TaskCount, 0);
-            _writtenAbove = work.Rent(nodes, -1);
-            _firstWriter = work.Rent(nodes + 1, 0);
-            _writers = work.Rent(writes, 0);
-            _otherWritersAbove = work.Rent(nodes, -1);
-            _places = work.Rent(writes, 0);
-            _lastChain = work.Rent(nodes, -1);
-            _previousChain = work.Rent(writes, -1);
-            _ignoredBy = work.Rent(TaskCount, -1);
-            _firstDependency = work.Rent(VertexCount + 1, 0);
-            _dependencies = work.Rent(2 * VertexCount + writes + layout.Sources.Length + layout.ChainColliders.Length, 0);
+            VertexCount = TaskCount + layout.Nodes.Length;
+            _taskIds = new int[TaskCount];
+            _inspectorOrder = new int[TaskCount];
+            _inspectorPlaces = new int[TaskCount];
+            _writeOrder = new int[TaskCount];
 
             SortKey[] keys = ArrayPool<SortKey>.Shared.Rent(TaskCount);
             for (int id = 0; id < TaskCount; id++)
@@ -107,8 +106,11 @@ namespace YanK.Yasp.Core
                 keys[task] = new SortKey(isChain ? 1 : 0, keys[task].Second, task);
             }
             Array.Sort(keys, 0, TaskCount);
-            ListWriters(keys);
-            for (int i = 0; i < TaskCount; i++) keys[i] = new SortKey(keys[i].Second, keys[i].Third, 0);
+            for (int i = 0; i < TaskCount; i++)
+            {
+                _writeOrder[i] = keys[i].Third;
+                keys[i] = new SortKey(keys[i].Second, keys[i].Third, 0);
+            }
             Array.Sort(keys, 0, TaskCount);
             for (int i = 0; i < TaskCount; i++)
             {
@@ -116,7 +118,30 @@ namespace YanK.Yasp.Core
                 _inspectorPlaces[keys[i].Second] = i;
             }
             ArrayPool<SortKey>.Shared.Return(keys);
+        }
 
+        // Has to be called before anything else. The result is in arrays of work, so it's gone when that is disposed.
+        // OnlyUsed: as the layout is now. Tasks that are off have no dependencies, and nothing waits for one that leaves its target alone.
+        // Otherwise everything counts, as if it was on and had a weight.
+        public void Find(WorkArrays work, bool onlyUsed)
+        {
+            _work = work;
+            _onlyUsed = onlyUsed;
+            int nodes = _layout.Nodes.Length;
+            int writes = _layout.Joints.Length + _layout.Constraints.Length;
+            _writtenAbove = work.Rent(nodes, -1);
+            _firstWriter = work.Rent(nodes + 1, 0);
+            _writers = work.Rent(writes, 0);
+            _otherWritersAbove = work.Rent(nodes, -1);
+            _places = work.Rent(writes, 0);
+            _lastChain = work.Rent(nodes, -1);
+            _previousChain = work.Rent(writes, -1);
+            _ignoredBy = work.Rent(TaskCount, -1);
+            _firstDependency = work.Rent(VertexCount + 1, 0);
+            _dependencies = work.Rent(2 * VertexCount + writes + _layout.Sources.Length + _layout.ChainColliders.Length, 0);
+            _dependencyCount = 0;
+            _hasIdle = false;
+            ListWriters();
             for (int vertex = 0; vertex < VertexCount; vertex++)
             {
                 _firstDependency[vertex] = _dependencyCount;
@@ -146,6 +171,31 @@ namespace YanK.Yasp.Core
 
         public DependencyKind Kind(int dependency) => (DependencyKind)(_dependencies[dependency] & 3);
 
+        // Whether the task does anything now.
+        public bool IsOn(int task)
+        {
+            int constraint = _taskIds[task] - _layout.Chains.Length;
+            return !_onlyUsed || (constraint < 0 ? _layout.Chains[_taskIds[task]].Active : _layout.Constraints[constraint].Active);
+        }
+
+        // Forgets those that make no difference now and are part of a loop. The others stay, as it costs nothing to respect them: the sources of
+        // a constraint without any weight still count for its smoothing. True if there were any.
+        public bool DropIdle(in Components components)
+        {
+            if (!_hasIdle) return false;
+            int count = _dependencyCount;
+            _dependencyCount = 0;
+            for (int vertex = 0; vertex < VertexCount; vertex++)
+            {
+                int first = _firstDependency[vertex];
+                _firstDependency[vertex] = _dependencyCount;
+                for (int i = first; i < _firstDependency[vertex + 1]; i++)
+                    if (Kind(i) != DependencyKind.Idle || components.Of[Target(i)] != components.Of[vertex]) _dependencies[_dependencyCount++] = _dependencies[i];
+            }
+            _firstDependency[VertexCount] = _dependencyCount;
+            return _dependencyCount < count;
+        }
+
         // When the world pose of each node is final, if the tasks run at these times. -1 for nodes that nothing moves.
         public int[] FinalTimes(int[] times)
         {
@@ -155,7 +205,7 @@ namespace YanK.Yasp.Core
                 int parent = _layout.Nodes[node].Parent;
                 if (parent >= 0) final[node] = final[parent];
                 for (int i = _firstWriter[node]; i < _firstWriter[node + 1]; i++)
-                    final[node] = math.max(final[node], times[_writers[i]]);
+                    if (Moves(_writers[i])) final[node] = math.max(final[node], times[_writers[i]]);
             }
             return final;
         }
@@ -175,11 +225,14 @@ namespace YanK.Yasp.Core
         public int ChainBefore(int place) => _previousChain[place];
         public int ChainIndex(int place) => _taskIds[_writers[place]];
 
-        private void ListWriters(SortKey[] order)
+        private void ListWriters()
         {
-            int joints = _layout.Joints.Length;
-            int writes = joints + _layout.Constraints.Length;
-            for (int write = 0; write < writes; write++) _firstWriter[WrittenNode(write) + 1]++;
+            for (int task = 0; task < TaskCount; task++)
+            {
+                if (!IsOn(task)) continue;
+                FindWrites(task, out int first, out int end);
+                for (int write = first; write < end; write++) _firstWriter[WrittenNode(write) + 1]++;
+            }
             for (int node = 0; node < _layout.Nodes.Length; node++)
             {
                 bool written = _firstWriter[node + 1] > 0;
@@ -189,9 +242,9 @@ namespace YanK.Yasp.Core
 
             int[] next = _work.Rent(_layout.Nodes.Length, 0);
             Array.Copy(_firstWriter, next, _layout.Nodes.Length);
-            for (int i = 0; i < TaskCount; i++)
+            foreach (int task in _writeOrder)
             {
-                int task = order[i].Third;
+                if (!IsOn(task)) continue;
                 FindWrites(task, out int first, out int end);
                 for (int write = first; write < end; write++)
                 {
@@ -199,7 +252,7 @@ namespace YanK.Yasp.Core
                     int place = next[node]++;
                     _writers[place] = task;
                     _places[write] = place;
-                    if (write >= joints) continue;
+                    if (write >= _layout.Joints.Length) continue;
                     _previousChain[place] = _lastChain[node];
                     _lastChain[node] = place;
                 }
@@ -215,6 +268,8 @@ namespace YanK.Yasp.Core
 
         private void AddTask(int task)
         {
+            if (!IsOn(task)) return;
+            DependencyKind hierarchy = Moves(task) ? DependencyKind.Hierarchy : DependencyKind.Idle;
             FindWrites(task, out int first, out int end);
             int root = WrittenNode(first);
 
@@ -234,15 +289,15 @@ namespace YanK.Yasp.Core
 
             // Where the parent of the root is. Up to the top of the chains to ignore, every node has to be looked at by itself.
             int above = WrittenAboveParent(root);
-            while (above >= highestIgnored) above = AddWriter(task, above);
-            if (above >= 0) Add(TaskCount + above, DependencyKind.Hierarchy);
+            while (above >= highestIgnored) above = AddWriter(task, above, hierarchy);
+            if (above >= 0) Add(TaskCount + above, hierarchy);
 
             // Nodes between two joints that aren't in the chain, but that something else moves.
             for (int write = first + 1; write < end; write++)
             {
                 int parentJoint = WrittenNode(_layout.Joints[write].Parent);
                 above = WrittenAboveParent(WrittenNode(write));
-                while (above > parentJoint) above = AddWriter(task, above);
+                while (above > parentJoint) above = AddWriter(task, above, hierarchy);
             }
 
             SimTask record = Task(task);
@@ -250,28 +305,49 @@ namespace YanK.Yasp.Core
             {
                 ChainRecord chain = _layout.Chains[record.Index];
                 for (int i = 0; i < chain.ColliderCount; i++)
-                    AddRead(_layout.Colliders[_layout.ChainColliders[chain.FirstCollider + i].Index].Node);
+                {
+                    ColliderRecord collider = _layout.Colliders[_layout.ChainColliders[chain.FirstCollider + i].Index];
+                    AddRead(collider.Node, collider.Active);
+                }
             }
             else
             {
                 ConstraintRecord constraint = _layout.Constraints[record.Index];
-                for (int i = 0; i < constraint.SourceCount; i++) AddRead(_layout.Sources[constraint.FirstSource + i].Node);
-                if (constraint.UpNode >= 0) AddRead(constraint.UpNode);
+                for (int i = 0; i < constraint.SourceCount; i++)
+                {
+                    SourceRecord source = _layout.Sources[constraint.FirstSource + i];
+                    AddRead(source.Node, constraint.Reads && source.Weight != 0f);
+                }
+                if (constraint.UpNode >= 0) AddRead(constraint.UpNode, constraint.Reads && constraint.UsesUpNode);
             }
         }
 
-        // Waits for the last task that writes to this node and isn't ignored. That one already waits for the ones before it.
-        // Returns the next node to look at. After a constraint that is -1, because it waits for everything above itself.
-        private int AddWriter(int task, int node)
+        // Waits for the last task that moves this node and isn't ignored. Returns the next node to look at. After a constraint that is -1,
+        // because it waits for everything above itself.
+        private int AddWriter(int task, int node, DependencyKind kind)
         {
-            int place = _firstWriter[node + 1] - 1;
-            while (place >= _firstWriter[node] && _ignoredBy[_writers[place]] == task) place--;
-            if (place >= _firstWriter[node])
+            int mover = LastMover(node, task);
+            if (mover >= 0)
             {
-                Add(_writers[place], DependencyKind.Hierarchy);
-                if (_taskIds[_writers[place]] >= _layout.Chains.Length) return -1;
+                Add(mover, kind);
+                if (_taskIds[mover] >= _layout.Chains.Length) return -1;
             }
             return _otherWritersAbove[node];
+        }
+
+        // The last task that moves this node, without those that this vertex ignores. It already waits for the ones before it. -1 if there is none.
+        private int LastMover(int node, int vertex)
+        {
+            for (int place = _firstWriter[node + 1] - 1; place >= _firstWriter[node]; place--)
+                if (_ignoredBy[_writers[place]] != vertex && Moves(_writers[place])) return _writers[place];
+            return -1;
+        }
+
+        // False for a task that is off, and for one that leaves its target as it is.
+        private bool Moves(int task)
+        {
+            int constraint = _taskIds[task] - _layout.Chains.Length;
+            return !_onlyUsed || (constraint < 0 ? _layout.Chains[_taskIds[task]].Active : _layout.Constraints[constraint].Moves);
         }
 
         private bool HaveSameWriters(int node, int other)
@@ -283,10 +359,10 @@ namespace YanK.Yasp.Core
             return true;
         }
 
-        private void AddRead(int node)
+        private void AddRead(int node, bool isUsed)
         {
             int written = _writtenAbove[node];
-            if (written >= 0) Add(TaskCount + written, DependencyKind.Read);
+            if (written >= 0) Add(TaskCount + written, isUsed || !_onlyUsed ? DependencyKind.Read : DependencyKind.Idle);
         }
 
         private void AddNode(int node)
@@ -294,7 +370,8 @@ namespace YanK.Yasp.Core
             if (_writtenAbove[node] != node) return;
             int above = WrittenAboveParent(node);
             if (above >= 0) Add(TaskCount + above, DependencyKind.Hierarchy);
-            Add(_writers[_firstWriter[node + 1] - 1], DependencyKind.Hierarchy);
+            int mover = LastMover(node, TaskCount + node);
+            if (mover >= 0) Add(mover, DependencyKind.Hierarchy);
         }
 
         private void Add(int target, DependencyKind kind)
@@ -306,6 +383,7 @@ namespace YanK.Yasp.Core
                 _dependencies = larger;
             }
             _dependencies[_dependencyCount++] = target << 2 | (int)kind;
+            _hasIdle |= kind == DependencyKind.Idle;
         }
 
         // What a task writes, as numbers for WrittenNode. The first one is the highest in the hierarchy.

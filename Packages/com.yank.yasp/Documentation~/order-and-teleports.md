@@ -17,7 +17,9 @@ Everything is sorted by what depends on what. An object that follows another one
 
 To fix a bone completely to its constraint, leave it out of the chain. If it is the first bone, set **Root** to the next one. If it is further down, add it to **Ignored**. That also leaves out everything below it, so give the bones below a chain of their own if they should move.
 
-If objects follow each other in a circle, one of them has to use the pose of the last frame. Which one depends on their order. The Inspector shows a hint, also when the circle goes through other characters. Two constraints that only follow each other, both with all of their weight and with offsets, add up every frame and move away.
+If objects follow each other in a circle, constraints that are off don't count, and neither do constraints and sources with a weight of 0. So objects can take turns, like something that goes from one hand to the other, and nothing is late, also in the frame where they change over. For weights that change slowly, see [Known limits](known-limits.md).
+
+While the whole circle is on, one of them can't be right. It sees the other one where that was in the last frame, or in its animated pose if that one has **Object Is Animated**. Which one it is depends on their order. The Inspector shows a hint for every circle, also when not all of it is on, and when it goes through other characters. Two constraints that only follow each other, both with all of their weight and with offsets, add up every frame and move away.
 
 ## Linked characters
 
