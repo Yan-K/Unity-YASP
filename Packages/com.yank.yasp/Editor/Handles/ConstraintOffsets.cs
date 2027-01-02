@@ -76,12 +76,12 @@ namespace YanK.Yasp.Editor
         public static Vector3 OffsetFor(YaspConstraint constraint, in PlacedFrame frame, Quaternion world) => HandleMath.NearestDegrees(
             RotationOffset(constraint), math.degrees(ConstraintMath.ToEuler(frame.ToLocalRotation(world))));
 
-        // How much larger the offset of a scale constraint makes its target. It isn't the offset itself when the weights don't add up to
-        // the number of sources (C7b). False if there is nothing to follow.
+        // How much larger the offset of a scale constraint makes its target. It isn't the offset itself when the largest weight of
+        // the sources isn't 1 (C7b). False if there is nothing to follow.
         public static bool TryGetScale(YaspScaleConstraint constraint, out Vector3 factor)
         {
-            bool found = TryCount(constraint, out float weights, out float sources);
-            factor = found ? ConstraintRules.AddScaleOffset(1f, constraint.ScaleOffset, weights, sources) : new float3(1f);
+            bool found = TryFindLargestWeight(constraint, out float largest);
+            factor = found ? ConstraintRules.AddScaleOffset(1f, constraint.ScaleOffset, largest) : new float3(1f);
             return found;
         }
 
@@ -89,8 +89,8 @@ namespace YanK.Yasp.Editor
         public static Vector3 OffsetFor(YaspScaleConstraint constraint, Vector3 factor)
         {
             Vector3 old = constraint.ScaleOffset;
-            if (!TryCount(constraint, out float weights, out float sources)) return old;
-            Vector3 offset = ConstraintRules.ScaleOffsetFor(factor, 1f, weights, sources);
+            if (!TryFindLargestWeight(constraint, out float largest)) return old;
+            Vector3 offset = ConstraintRules.ScaleOffsetFor(factor, 1f, largest);
             return new Vector3(TidyScale(old.x, offset.x), TidyScale(old.y, offset.y), TidyScale(old.z, offset.z));
         }
 
@@ -125,22 +125,16 @@ namespace YanK.Yasp.Editor
             return true;
         }
 
-        // Like ConstraintFollower.CountSources. False if none of them has any weight.
-        private static bool TryCount(YaspConstraint constraint, out float weights, out float sources)
+        // Like ConstraintFollower.LargestWeight. False if none of them has any weight.
+        private static bool TryFindLargestWeight(YaspConstraint constraint, out float largest)
         {
-            weights = sources = 0f;
-            float parts = 0f, largest = 0f;
+            largest = 0f;
             for (int i = 0; i < constraint.SourceCount; i++)
             {
                 ConstraintSource source = constraint.ReadSource(i);
-                if (source.Transform == null) continue;
-                weights += source.Weight;
-                parts += ConstraintRules.OffsetPart(source.Weight);
-                largest = Mathf.Max(largest, source.Weight);
+                if (source.Transform != null) largest = Mathf.Max(largest, source.Weight);
             }
-            if (weights <= 0f) return false;
-            sources = ConstraintRules.CountSources(parts, largest);
-            return true;
+            return largest > 0f;
         }
 
         // To about a hundredth of the value, as scales can be very small or large.

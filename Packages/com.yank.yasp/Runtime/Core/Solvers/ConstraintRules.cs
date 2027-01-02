@@ -77,16 +77,18 @@ namespace YanK.Yasp.Core
         // C12. Also with an up node, although the public documentation says that the roll is ignored then. Comes before the offset.
         public static quaternion AddRoll(quaternion rotation, float radians) => math.mul(rotation, quaternion.RotateZ(-radians));
 
-        // C5, C7b. Every source brings the offset along once, whatever its weight is, and then they are averaged. So the offset of a scale
-        // gets stronger when the weights add up to less than the number of sources. Other offsets don't. See CountSources.
-        public static float3 AddScaleOffset(float3 scale, float3 offset, float weights, float sources) =>
-            scale * ConstraintMath.SignedPower(offset, sources / weights);
+        // C5, C7b. The offset of a scale is stronger while the largest weight of the sources is below 1, and weaker above it. Other offsets
+        // aren't. The smaller weights make no difference, so nothing jumps when one of them goes to 0.
+        // Measured: every source brings the offset along once, whatever its weight is, and then they are averaged. With equal weights that is
+        // the same.
+        public static float3 AddScaleOffset(float3 scale, float3 offset, float largestWeight) =>
+            scale * ConstraintMath.SignedPower(offset, 1f / largestWeight);
 
         // The offset that gives this result. An axis that is 0 stays 0 with any offset.
-        public static float3 ScaleOffsetFor(float3 result, float3 withoutOffset, float weights, float sources)
+        public static float3 ScaleOffsetFor(float3 result, float3 withoutOffset, float largestWeight)
         {
             bool3 visible = withoutOffset != 0f;
-            return math.select(1f, ConstraintMath.SignedPower(result / math.select(1f, withoutOffset, visible), weights / sources), visible);
+            return math.select(1f, ConstraintMath.SignedPower(result / math.select(1f, withoutOffset, visible), largestWeight), visible);
         }
 
         // C11, C24. Without up, or when that is where the target points to, or has no length. From the axes of the world, and not those of the
@@ -107,13 +109,6 @@ namespace YanK.Yasp.Core
         }
 
         // Not measured.
-
-        // C5, C7b. How much of the offset of a scale a source brings along. Below a weight of 0.1 it gets less, so that nothing jumps when the
-        // weight goes to 0. Nothing was measured with an offset and a weight below that.
-        public static float OffsetPart(float weight) => math.min(1f, weight / 0.1f);
-
-        // Parts: the sum of OffsetPart. With equal weights it is the number of sources, however small they are.
-        public static float CountSources(float parts, float largest) => parts / OffsetPart(largest);
 
         // C5. The weighted geometric average is the product of these. The signs of all sources are multiplied too, and one source with
         // the scale 0 makes the result 0.

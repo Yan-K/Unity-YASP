@@ -55,6 +55,15 @@
       ]
     },
     {
+      "reason": "The largest weight of the sources decides how strong the offset of a scale constraint is, so an offset of 2 makes the target exactly twice as large when one of them has the weight 1, and nothing jumps when a source loses its weight. The measured one counts every source, whatever its weight is, which only gives the same with equal weights (constraints.md, C5 and C7b). Decided by the user on 2027-01-02. 762 is also different because it calculates its offset on release, like the next ones.",
+      "cases": [
+        "constraint-515", "constraint-527", "constraint-575", "constraint-593", "constraint-629", "constraint-635", "constraint-762", "constraint-1011",
+        "constraint-1012", "constraint-1013", "constraint-1016", "constraint-1017", "constraint-1018", "constraint-1020", "constraint-1033", "constraint-1034",
+        "constraint-1035", "constraint-1036", "constraint-1038", "constraint-1040", "constraint-1041", "constraint-1042", "constraint-1045", "constraint-1046",
+        "constraint-1047", "constraint-1048", "constraint-1121", "constraint-1122", "constraint-1123", "constraint-1124"
+      ]
+    },
+    {
       "reason": "A scale constraint with several sources doesn't jump when it calculates its offset on release. The measured one does (constraints.md, C17). Decided by the user on 2026-12-19.",
       "cases": [
         "constraint-407", "constraint-581", "constraint-1079", "constraint-1080", "constraint-1081", "constraint-1082", "constraint-1084",
@@ -66,8 +75,7 @@
       "frames": {
         "constraint-711": [[125, 165]], "constraint-1397": [[125, 165]], "constraint-1398": [[125, 165]], "constraint-1399": [[125, 165]],
         "constraint-1400": [[125, 165]], "constraint-1401": [[125, 165]], "constraint-1403": [[125, 165]], "constraint-1404": [[125, 165]],
-        "constraint-1405": [[125, 165]], "constraint-1413": [[125, 165]], "constraint-1408": [[208, 270]], "constraint-761": [[299, 403]],
-        "constraint-762": [[230, 318]]
+        "constraint-1405": [[125, 165]], "constraint-1413": [[125, 165]], "constraint-1408": [[208, 270]], "constraint-761": [[299, 403]]
       }
     },
     {

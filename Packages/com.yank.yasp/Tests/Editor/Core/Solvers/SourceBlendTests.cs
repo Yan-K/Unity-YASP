@@ -111,19 +111,65 @@ namespace YanK.Yasp.Editor.Tests
         [TestCase(2f, 1f, 1f, 0f)]
         [TestCase(2f, 0f, 0f, 1f)]
         [TestCase(2f, 1f, 1f, 1f)]
+        [TestCase(2f, 1f, 1f, 0.05f)]
+        [TestCase(2f, 0.3f, 1f, 0.6f)]
+        [TestCase(2f, 0.5f, 1f)]
+        [TestCase(4f, 0.5f)]
+        [TestCase(4f, 0.5f, 0.5f)]
         [TestCase(4f, 0f, 0.5f, 0.5f)]
         [TestCase(4f, 0.5f, 0.5f, 0.5f)]
-        [TestCase(2.638845f, 0.9f, 0.8f, 0.4430f)] // As measured: 3 sources, whatever their weights are.
-        public void TheScaleOffsetCountsSourcesWithWeight(float expected, params float[] weights)
+        [TestCase(4f, 0.1f, 0.5f, 0.2f)]
+        [TestCase(1.414214f, 2f, 1f)]
+        public void TheScaleOffsetGoesByTheLargestWeight(float expected, params float[] weights)
         {
-            using ConstraintRig rig = new ConstraintRig(ConstraintKind.Scale, Scaled(1f, 1f, 1f), Scaled(1f, 1f, 1f), Scaled(1f, 1f, 1f)).WithSourceWeights(weights);
+            LocalPose[] sources = weights.Select(_ => LocalPose.Identity).ToArray();
+            using ConstraintRig rig = new ConstraintRig(ConstraintKind.Scale, sources).WithSourceWeights(weights);
             rig.Constraint.Settings.Offset.Scale = new float3(2f, 1f, 1f);
             PoseAssert.Near(new float3(expected, 1f, 1f), rig.Run().Local.Scale, 1e-5f, "Scale");
         }
 
-        // C7b. The number of sources divided by the sum of the weights, also when the weights are so small that the sources count only partly.
+        // Neither suddenly nor slowly. Only the sources themselves count less and less.
+        [TestCase(2f, 1f, 1f)]
+        [TestCase(2f, 1f, 0.3f)]
+        [TestCase(4f, 0.5f)]
+        public void TheScaleOffsetStaysTheSameWhileASourceFadesOut(float expected, params float[] others)
+        {
+            LocalPose[] sources = others.Select(_ => LocalPose.Identity).Prepend(LocalPose.Identity).ToArray();
+            using ConstraintRig rig = new ConstraintRig(ConstraintKind.Scale, sources).WithSourceWeights(others.Prepend(0.2f).ToArray());
+            rig.Constraint.Settings.Offset.Scale = new float3(2f, 1f, 1f);
+            for (int i = 200; i >= 0; i--)
+            {
+                rig.Scene.Block.SetSourceWeight(0, 0, i / 1000f);
+                PoseAssert.Near(new float3(expected, 1f, 1f), rig.Run().Local.Scale, 1e-5f, $"Scale at {i / 1000f}");
+            }
+        }
+
+        // The offset gets stronger and stronger then, as with a single source. Without any weight at all there is only the rest pose.
         [Test]
-        public void EqualWeightsCountAllSources([Values(0.02f, 0.05f, 0.1f, 0.5f, 3f)] float weight, [Values(1, 2, 3)] int count)
+        public void NothingBreaksWhenAllWeightsGoToZero()
+        {
+            using ConstraintRig rig = new ConstraintRig(ConstraintKind.Scale, LocalPose.Identity, LocalPose.Identity).WithSourceWeights(0.2f, 0.1f);
+            rig.Constraint.Settings.Offset.Scale = new float3(1.1f, 1f, 1f);
+            rig.Constraint.Settings.Rest.Scale = new float3(3f, 1f, 1f);
+            float last = rig.Run().Local.Scale.x;
+            for (int i = 199; i >= 20; i--)
+            {
+                rig.Scene.Block.SetSourceWeight(0, 0, i / 1000f);
+                rig.Scene.Block.SetSourceWeight(0, 1, i / 2000f);
+                float next = rig.Run().Local.Scale.x;
+                Assert.AreEqual(1f, next / last, 0.3f, $"Scale at {i / 1000f}");
+                Assert.Greater(next, last);
+                last = next;
+            }
+            rig.Scene.Block.SetSourceWeight(0, 0, 0f);
+            rig.Scene.Block.SetSourceWeight(0, 1, 0f);
+            PoseAssert.Near(new float3(3f, 1f, 1f), rig.Run().Local.Scale, 0f, "Without any weight");
+            Assert.AreEqual(SimErrors.None, rig.Errors);
+        }
+
+        // C7b. As measured: the number of sources divided by the sum of the weights.
+        [Test]
+        public void WithEqualWeightsTheScaleOffsetIsAsMeasured([Values(0.02f, 0.05f, 0.1f, 0.5f, 3f)] float weight, [Values(1, 2, 3)] int count)
         {
             var sources = new LocalPose[count];
             for (int i = 0; i < count; i++) sources[i] = LocalPose.Identity;
@@ -132,7 +178,37 @@ namespace YanK.Yasp.Editor.Tests
             Assert.AreEqual(1f / weight, math.log(rig.Run().Local.Scale.x) / math.log(1.1f), 1e-4f / weight);
         }
 
-        // C18. Also when one of them counts only partly.
+        // C17, C18. The offset that leads to this scale, both with Activate and when the target is released.
+        [TestCase(2f, 0f, 1f, 1f)]
+        [TestCase(2f, 1f, 1f, 0.05f)]
+        [TestCase(4f, 0.5f)]
+        [TestCase(4f, 0.5f, 0.5f)]
+        [TestCase(4f, 0.1f, 0.5f, 0.2f)]
+        public void TheCalculatedScaleOffsetGoesByTheLargestWeight(float scale, params float[] weights)
+        {
+            LocalPose target = Scaled(scale, 1f, 1f / scale);
+            LocalPose[] sources = weights.Select(_ => LocalPose.Identity).ToArray();
+            using (ConstraintRig rig = new ConstraintRig(ConstraintKind.Scale, sources).WithTarget(target).WithSourceWeights(weights))
+            {
+                Assert.IsTrue(rig.Scene.Block.BakeConstraint(0));
+                PoseAssert.Near(new float3(2f, 1f, 0.5f), rig.Scene.Block.GetConstraintOffset(0).Scale, 1e-5f, "Activate");
+                PoseAssert.Near(target.Scale, rig.Run().Local.Scale, 1e-5f, "Scale");
+            }
+
+            // Held before it ever followed.
+            using (ConstraintRig rig = new ConstraintRig(ConstraintKind.Scale, sources).WithTarget(target).WithSourceWeights(weights))
+            {
+                rig.Constraint.Settings.Options = ConstraintOptions.HoldInWorld | ConstraintOptions.RebakeOnRelease;
+                rig.Run();
+                ConstraintSettings settings = rig.Constraint.Settings;
+                settings.Options = ConstraintOptions.RebakeOnRelease;
+                rig.Change(settings);
+                PoseAssert.Near(target.Scale, rig.Run().Local.Scale, 1e-5f, "Released");
+                PoseAssert.Near(new float3(2f, 1f, 0.5f), rig.Scene.Block.GetConstraintOffset(0).Scale, 1e-5f, "Offset after it was released");
+            }
+        }
+
+        // C18. Also when one of them has little weight.
         [Test]
         public void ActivateKeepsTheTargetInItsPlace(
             [Values(ConstraintKind.Rotation, ConstraintKind.Parent, ConstraintKind.Scale)] ConstraintKind kind, [Values(0f, 0.05f)] float weight)

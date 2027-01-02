@@ -96,7 +96,7 @@ namespace YanK.Yasp.Core
 
                     // 5. Without a direction to aim at, only the rest pose is left.
                     follows = ConstraintFollower.TryFollow(data, record, parent, weights, ref state, out followed, ref errors);
-                    if (follows) followed = AddOffset(data, record, followed, state.Offset, weights);
+                    if (follows) followed = AddOffset(data, record, followed, state.Offset);
                 }
 
                 if (!animated)
@@ -132,13 +132,13 @@ namespace YanK.Yasp.Core
 
         // C5, C7. The offset of a position is along the axes of the parent, which also scales it. The one of a rotation is along those of
         // the target.
-        private static LocalPose AddOffset(in SimData data, in ConstraintRecord record, LocalPose pose, in LocalPose offset, float weights)
+        private static LocalPose AddOffset(in SimData data, in ConstraintRecord record, LocalPose pose, in LocalPose offset)
         {
             if (record.Kind == ConstraintKind.Parent) return pose;
             pose.Position += offset.Position;
             pose.Rotation = math.normalize(math.mul(pose.Rotation, offset.Rotation));
             if (record.Kind == ConstraintKind.Scale)
-                pose.Scale = ConstraintRules.AddScaleOffset(pose.Scale, offset.Scale, weights, ConstraintFollower.CountSources(data, record));
+                pose.Scale = ConstraintRules.AddScaleOffset(pose.Scale, offset.Scale, ConstraintFollower.LargestWeight(data, record));
             return pose;
         }
 

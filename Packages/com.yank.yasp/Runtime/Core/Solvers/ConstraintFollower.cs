@@ -14,17 +14,12 @@ namespace YanK.Yasp.Core
             return sum;
         }
 
-        // How many sources a scale offset counts. The sum of the weights has to be above 0.
-        public static float CountSources(in SimData data, in ConstraintRecord record)
+        // What the strength of a scale offset goes by (C7b).
+        public static float LargestWeight(in SimData data, in ConstraintRecord record)
         {
-            float parts = 0f, largest = 0f;
-            for (int i = 0; i < record.SourceCount; i++)
-            {
-                float weight = data.Sources[record.FirstSource + i].Weight;
-                parts += ConstraintRules.OffsetPart(weight);
-                largest = math.max(largest, weight);
-            }
-            return ConstraintRules.CountSources(parts, largest);
+            float largest = 0f;
+            for (int i = 0; i < record.SourceCount; i++) largest = math.max(largest, data.Sources[record.FirstSource + i].Weight);
+            return largest;
         }
 
         // In the space of the target's parent, and without ConstraintState.Offset. Only has what this kind of constraint changes.
@@ -105,7 +100,7 @@ namespace YanK.Yasp.Core
                 if (!TryFollow(data, record, parent, weights, ref state, out LocalPose without, ref errors)) return false;
                 LocalPose offset = state.Offset;
                 if (record.Kind == ConstraintKind.Position) offset.Position = wanted.Position - without.Position;
-                else if (record.Kind == ConstraintKind.Scale) offset.Scale = ConstraintRules.ScaleOffsetFor(wanted.Scale, without.Scale, weights, CountSources(data, record));
+                else if (record.Kind == ConstraintKind.Scale) offset.Scale = ConstraintRules.ScaleOffsetFor(wanted.Scale, without.Scale, LargestWeight(data, record));
                 else offset.Rotation = math.normalize(math.mul(math.conjugate(without.Rotation), wanted.Rotation));
                 if (offset.IsFinite) state.Offset = offset;
                 return true;

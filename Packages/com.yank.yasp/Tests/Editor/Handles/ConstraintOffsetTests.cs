@@ -143,6 +143,7 @@ namespace YanK.Yasp.Editor.Tests.SceneHandles
         [TestCase(2f, 0f)]
         [TestCase(0f, 1f, 1f)]
         [TestCase(1f, 0.05f)]
+        [TestCase(0.05f, 0.5f, 0.2f)]
         public void ScalesLikeTheSimulation(params float[] weights)
         {
             YaspScaleConstraint constraint = CreateScale(weights);
@@ -157,6 +158,26 @@ namespace YanK.Yasp.Editor.Tests.SceneHandles
             dragged.x *= 1.7f;
             constraint.ScaleOffset = ConstraintOffsets.OffsetFor(constraint, dragged);
             Assert.AreEqual(dragged.x, Simulate(constraint).Scale.x / without.x, 0.03f * dragged.x);
+        }
+
+        // C7b. The simulation, the handle and Activate agree on how strong an offset of 2 is.
+        [TestCase(2f, 0f, 1f, 1f)]
+        [TestCase(2f, 1f, 1f, 0.05f)]
+        [TestCase(4f, 0.5f)]
+        [TestCase(4f, 0.5f, 0.5f)]
+        [TestCase(4f, 0.1f, 0.5f, 0.2f)]
+        public void TheScaleOffsetGoesByTheLargestWeight(float expected, params float[] weights)
+        {
+            YaspScaleConstraint constraint = CreateScale(weights);
+            float3 without = Simulate(constraint).Scale;
+            constraint.ScaleOffset = new Vector3(2f, 1f, 1f);
+            Assert.AreEqual(expected, Simulate(constraint).Scale.x / without.x, 1e-4f, "Simulation");
+            Assert.IsTrue(ConstraintOffsets.TryGetScale(constraint, out Vector3 factor));
+            Assert.AreEqual(expected, factor.x, 1e-4f, "Handle");
+            Assert.AreEqual(3f, ConstraintOffsets.OffsetFor(constraint, new Vector3(Mathf.Pow(3f, Mathf.Log(expected, 2f)), 1f, 1f)).x, 0.03f, "Dragged");
+
+            constraint.transform.localScale = without * new float3(expected, 1f, 1f);
+            Assert.AreEqual(2f, ConstraintActivation.Find(constraint).ScaleOffset.x, 1e-4f, "Activate");
         }
 
         [TestCase(1f, 1f)]
